@@ -1,0 +1,325 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Add Marks (Live) | EMS Portal{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+<style>
+    .ems-card {
+        background: #14181f;
+        border: 1px solid #262d38;
+        border-radius: 14px;
+    }
+    .mark-input, .custom-input {
+        background: #1c222b !important;
+        border: 1px solid #303846 !important;
+        color: #fff !important;
+        font-weight: 600;
+    }
+    .mark-input { text-align: center; }
+    .mark-input:focus, .custom-input:focus {
+        border-color: #0dcaf0 !important;
+        box-shadow: 0 0 0 2px rgba(13, 202, 240, 0.2) !important;
+    }
+    .sticky-save {
+        position: sticky;
+        bottom: 12px;
+        z-index: 1020;
+        background: rgba(20, 24, 31, 0.96);
+        backdrop-filter: blur(8px);
+        border: 1px solid #2d3645;
+        border-radius: 12px;
+    }
+</style>
+
+<!-- Header -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h3 class="fw-bold text-white mb-0">
+            <i class="bi bi-lightning-charge-fill text-info me-2"></i>Live Marks Entry
+        </h3>
+        <p class="text-secondary small mb-0">Select the Class and Subject from the dropdown, then enter the Exam Name and Total Marks.</p>
+    </div>
+    <a href="{% url 'teacher_dashboard' %}" class="btn btn-outline-light btn-sm px-3">
+        <i class="bi bi-arrow-left me-1"></i>Dashboard
+    </a>
+</div>
+
+<!-- Filter Bar (Course & Subject Dropdowns) -->
+<div class="ems-card p-3 mb-3 shadow-sm">
+    <form method="GET" id="filterForm" class="row g-3 align-items-end">
+        <!-- Course / Class Dropdown -->
+        <div class="col-12 col-sm-6">
+            <label for="courseSelect" class="form-label small text-secondary fw-semibold mb-1">
+                <i class="bi bi-building me-1"></i>Class / Course
+            </label>
+            <select name="course" id="courseSelect" class="form-select bg-dark border-secondary text-white"
+                    onchange="const sub = document.getElementById('subjectSelect'); if (sub) sub.value=''; this.form.submit();">
+                <option value="">-- Select Course --</option>
+                {% for c in courses %}
+                    <option value="{{ c.id }}" {% if selected_course and selected_course.id == c.id %}selected{% endif %}>
+                        {{ c.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Subject Dropdown -->
+        <div class="col-12 col-sm-6">
+            <label for="subjectSelect" class="form-label small text-secondary fw-semibold mb-1">
+                <i class="bi bi-book me-1"></i>Subject
+            </label>
+            <select name="subject" id="subjectSelect" class="form-select bg-dark border-secondary text-white"
+                    onchange="this.form.submit();">
+                <option value="">-- Select Subject --</option>
+                {% for sub in subjects %}
+                    <option value="{{ sub.id }}" {% if selected_subject and selected_subject.id == sub.id %}selected{% endif %}>
+                        {{ sub.name }}
+                    </option>
+                {% empty %}
+                    <option value="" disabled>No subject found</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Hidden fields to preserve exam details on dropdown switch -->
+        <input type="hidden" name="exam_name" value="{{ exam_name }}">
+        <input type="hidden" name="total_marks" value="{{ total_marks }}">
+        <input type="hidden" name="exam_date" value="{{ exam_date|date:'Y-m-d' }}">
+    </form>
+</div>
+
+{% if selected_subject %}
+<form method="POST">
+    {% csrf_token %}
+    <input type="hidden" name="course" value="{{ selected_course.id }}">
+    <input type="hidden" name="subject" value="{{ selected_subject.id }}">
+
+    <!-- Teacher Custom Exam Name, Total Marks & Date -->
+    <div class="ems-card p-3 mb-3">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small text-light fw-semibold mb-1">
+                    <i class="bi bi-pencil-square text-warning me-1"></i>Exam / Test Name *
+                </label>
+                <input type="text"
+                       name="exam_name"
+                       value="{{ exam_name }}"
+                       class="form-control custom-input"
+                       placeholder="e.g. Unit Test 1, Mid-Term, Surprise Test"
+                       required>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <label class="form-label small text-light fw-semibold mb-1">
+                    Total Marks *
+                </label>
+                <input type="number"
+                       name="total_marks"
+                       id="totalMarksInput"
+                       value="{{ total_marks }}"
+                       min="1"
+                       max="1000"
+                       class="form-control custom-input"
+                       oninput="updateMaxMarks()"
+                       required>
+            </div>
+
+            <div class="col-6 col-md-4">
+                <label class="form-label small text-light fw-semibold mb-1">
+                    <i class="bi bi-calendar3 text-success me-1"></i>Exam Date *
+                </label>
+                <input type="date"
+                       name="exam_date"
+                       value="{{ exam_date|date:'Y-m-d' }}"
+                       class="form-control custom-input"
+                       required>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Summary Stats -->
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3">
+            <div class="ems-card p-3 text-center">
+                <div class="small text-secondary">Students</div>
+                <div class="fs-4 fw-bold text-white">{{ student_rows|length }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="ems-card p-3 text-center">
+                <div class="small text-success">Pass (40%+)</div>
+                <div class="fs-4 fw-bold text-success" id="stat-pass">0</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="ems-card p-3 text-center">
+                <div class="small text-danger">Fail</div>
+                <div class="fs-4 fw-bold text-danger" id="stat-fail">0</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="ems-card p-3 text-center">
+                <div class="small text-info">Class Average</div>
+                <div class="fs-4 fw-bold text-info" id="stat-avg">0%</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Students Marks Table -->
+    <div class="ems-card overflow-hidden mb-3">
+        <div class="p-3 border-bottom border-secondary d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <span class="badge bg-info text-dark me-1">{{ selected_course.name }}</span>
+                <span class="badge bg-primary me-1">{{ selected_subject.name }}</span>
+                <span class="badge bg-warning text-dark">Out of <span class="max-label">{{ total_marks }}</span></span>
+            </div>
+            <input type="text" id="searchBox" class="form-control form-control-sm bg-dark border-secondary text-white"
+                   style="max-width: 210px;" placeholder="Search student..." onkeyup="filterRows()">
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0" id="liveMarksTable">
+                <thead style="background: #1c222b;">
+                    <tr class="text-secondary small text-uppercase">
+                        <th class="ps-4" style="width: 55px;">#</th>
+                        <th>Student Name</th>
+                        <th class="d-none d-sm-table-cell">Username</th>
+                        <th style="width: 180px;" class="text-center">Marks (0 - <span class="max-label">{{ total_marks }}</span>)</th>
+                        <th class="text-center pe-4" style="width: 160px;">Live Grade</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in student_rows %}
+                    <tr>
+                        <td class="ps-4 text-secondary">{{ forloop.counter }}</td>
+                        <td class="fw-semibold text-white">{{ row.user.get_full_name|default:row.user.username }}</td>
+                        <td class="text-secondary small d-none d-sm-table-cell">{{ row.user.username }}</td>
+                        <td>
+                            <div class="input-group input-group-sm">
+                                <input type="number"
+                                       step="0.5"
+                                       min="0"
+                                       max="{{ total_marks }}"
+                                       name="marks_{{ row.user.id }}"
+                                       value="{{ row.marks }}"
+                                       data-id="{{ row.user.id }}"
+                                       class="form-control mark-input mark-field"
+                                       placeholder="—"
+                                       oninput="calcRow(this)">
+                                <span class="input-group-text bg-dark border-secondary text-secondary">/<span class="max-label">{{ total_marks }}</span></span>
+                            </div>
+                        </td>
+                        <td class="text-center pe-4">
+                            <span id="grade_{{ row.user.id }}" class="badge rounded-pill bg-secondary px-3 py-1">—</span>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center text-secondary py-5">
+                            There are no students in this class ({{ selected_course.name }}).</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Sticky Save Bar -->
+    <div class="sticky-save p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="small text-secondary">
+            <i class="bi bi-info-circle text-info me-1"></i>
+            Blank boxes will be skipped&bull; Grades will calculate live as you change Total Marks
+        </span>
+        <button type="submit" class="btn btn-info text-dark fw-bold px-4 py-2">
+            <i class="bi bi-save2 me-1"></i>Save All {{ selected_course.name }} Marks
+        </button>
+    </div>
+</form>
+
+<script>
+    function getMaxMarks() {
+        const val = Number(document.getElementById('totalMarksInput').value);
+        return val > 0 ? val : 100;
+    }
+
+    function updateMaxMarks() {
+        const max = getMaxMarks();
+        document.querySelectorAll('.max-label').forEach(el => el.textContent = max);
+        document.querySelectorAll('.mark-field').forEach(input => {
+            input.max = max;
+            calcRow(input);
+        });
+    }
+
+    function getGrade(pct) {
+        if (pct >= 90) return 'A+';
+        if (pct >= 80) return 'A';
+        if (pct >= 70) return 'B';
+        if (pct >= 60) return 'C';
+        if (pct >= 40) return 'D';
+        return 'F';
+    }
+
+    function calcRow(input) {
+        const maxMarks = getMaxMarks();
+        const id = input.dataset.id;
+        const badge = document.getElementById('grade_' + id);
+        if (input.value === '') {
+            badge.className = 'badge rounded-pill bg-secondary px-3 py-1';
+            badge.textContent = '—';
+            updateStats();
+            return;
+        }
+
+        let val = Math.min(Math.max(Number(input.value), 0), maxMarks);
+        const pct = maxMarks > 0 ? Math.round((val / maxMarks) * 100) : 0;
+        const grade = getGrade(pct);
+
+        if (grade === 'F') {
+            badge.className = 'badge rounded-pill bg-danger-subtle text-danger border border-danger px-3 py-1';
+        } else if (grade === 'A+' || grade === 'A') {
+            badge.className = 'badge rounded-pill bg-success-subtle text-success border border-success px-3 py-1';
+        } else {
+            badge.className = 'badge rounded-pill bg-warning-subtle text-warning border border-warning px-3 py-1';
+        }
+        badge.textContent = grade + ' (' + pct + '%)';
+        updateStats();
+    }
+
+    function updateStats() {
+        const maxMarks = getMaxMarks();
+        const fields = document.querySelectorAll('.mark-field');
+        let pass = 0, fail = 0, totalPct = 0, count = 0;
+
+        fields.forEach(f => {
+            if (f.value !== '') {
+                count++;
+                const val = Math.min(Math.max(Number(f.value), 0), maxMarks);
+                const pct = maxMarks > 0 ? (val / maxMarks) * 100 : 0;
+                totalPct += pct;
+                if (pct >= 40) pass++;
+                else fail++;
+            }
+        });
+
+        document.getElementById('stat-pass').textContent = pass;
+        document.getElementById('stat-fail').textContent = fail;
+        document.getElementById('stat-avg').textContent = count > 0 ? Math.round(totalPct / count) + '%' : '0%';
+    }
+
+    function filterRows() {
+        const q = document.getElementById('searchBox').value.toLowerCase();
+        document.querySelectorAll('#liveMarksTable tbody tr').forEach(tr => {
+            tr.style.display = tr.innerText.toLowerCase().includes(q) ? '' : 'none';
+        });
+    }
+
+    document.querySelectorAll('.mark-field').forEach(calcRow);
+</script>
+{% else %}
+<div class="ems-card p-5 text-center text-warning">
+    <i class="bi bi-exclamation-triangle-fill fs-1 d-block mb-2"></i>
+     No subject is selected for this class. Please choose a Course and Subject from the dropdown above.</div>
+{% endif %}
+{% endblock %}

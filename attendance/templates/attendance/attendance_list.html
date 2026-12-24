@@ -1,0 +1,465 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Attendance Logs & Analytics | EMS Portal{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+    .att-hero {
+        background: linear-gradient(135deg, #0f2027 0%, #162b36 50%, #14181f 100%);
+        border: 1px solid #263540;
+        border-radius: 16px;
+    }
+    .ems-card {
+        background: #14181f;
+        border: 1px solid #262d38;
+        border-radius: 16px;
+    }
+    .stat-card {
+        background: linear-gradient(145deg, #181e27, #12161c);
+        border: 1px solid #28303d;
+        border-radius: 14px;
+        transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+    .stat-card:hover {
+        transform: translateY(-2px);
+        border-color: #20c997;
+    }
+    .ems-input, .ems-input:focus {
+        background-color: #1c222b !important;
+        border-color: #303846 !important;
+        color: #fff !important;
+        box-shadow: none !important;
+    }
+    .ems-input:focus {
+        border-color: #20c997 !important;
+    }
+    .range-btn {
+        border-radius: 999px;
+        padding: 7px 16px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-decoration: none;
+        border: 1px solid #2f3846;
+        background: #1a2029;
+        color: #c9d1d9;
+        transition: all 0.15s ease;
+    }
+    .range-btn:hover {
+        border-color: #20c997;
+        color: #fff;
+    }
+    .range-btn.active {
+        background: #20c997;
+        border-color: #20c997;
+        color: #0b1117;
+        box-shadow: 0 0 12px rgba(32, 201, 151, 0.25);
+    }
+    .chart-box {
+        position: relative;
+        height: 250px;
+        width: 100%;
+    }
+    .class-header {
+        background: #19202a;
+        border-bottom: 1px solid #262d38;
+    }
+    .avatar-dot {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #20c997, #0dcaf0);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 0.8rem;
+        color: #0b1117;
+        text-transform: uppercase;
+        flex-shrink: 0;
+    }
+    #classTabs .nav-link {
+        color: #c9d1d9;
+        background: #1a2029;
+        border: 1px solid #2f3846;
+        border-radius: 10px;
+    }
+    #classTabs .nav-link:hover {
+        border-color: #20c997;
+        color: #fff;
+    }
+    #classTabs .nav-link.active {
+        background: #20c997;
+        border-color: #20c997;
+        color: #0b1117;
+    }
+</style>
+
+<!-- 1. Hero Header -->
+<div class="att-hero p-4 mb-4 shadow-sm">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <span class="badge bg-success-subtle text-success border border-success rounded-pill px-3 py-1 mb-2">
+                <i class="bi bi-activity me-1"></i>{{ range_label }}
+            </span>
+            <h3 class="fw-bold text-white mb-1">Attendance Logs & Analytics</h3>
+            <p class="text-secondary small mb-0">
+                Real-time breakdown across All Classes, Subjects & Lectures (1–4)
+            </p>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="?export=csv&range={{ range_filter }}&course={{ selected_course }}&subject={{ selected_subject }}&lecture={{ selected_lecture }}&status={{ status_filter }}&date={{ date_filter }}&q={{ search_query }}"
+               class="btn btn-success btn-sm px-3 fw-semibold">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV
+            </a>
+            <a href="{% if user.role == 'student' %}{% url 'student_dashboard' %}{% else %}{% url 'teacher_dashboard' %}{% endif %}"
+               class="btn btn-outline-light btn-sm px-3">
+                <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Quick Time Range Pills -->
+    <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top border-secondary border-opacity-25">
+        <a href="?range=1d&course={{ selected_course }}&subject={{ selected_subject }}&lecture={{ selected_lecture }}&status={{ status_filter }}&q={{ search_query }}"
+           class="range-btn {% if not date_filter and range_filter == '1d' %}active{% endif %}">
+            <i class="bi bi-calendar-day me-1"></i>1 Day (Today)
+        </a>
+        <a href="?range=1m&course={{ selected_course }}&subject={{ selected_subject }}&lecture={{ selected_lecture }}&status={{ status_filter }}&q={{ search_query }}"
+           class="range-btn {% if not date_filter and range_filter == '1m' %}active{% endif %}">
+            <i class="bi bi-calendar-month me-1"></i>1 Month
+        </a>
+        <a href="?range=6m&course={{ selected_course }}&subject={{ selected_subject }}&lecture={{ selected_lecture }}&status={{ status_filter }}&q={{ search_query }}"
+           class="range-btn {% if not date_filter and range_filter == '6m' %}active{% endif %}">
+            <i class="bi bi-calendar-range me-1"></i>6 Months
+        </a>
+        <a href="?range=all&course={{ selected_course }}&subject={{ selected_subject }}&lecture={{ selected_lecture }}&status={{ status_filter }}&q={{ search_query }}"
+           class="range-btn {% if not date_filter and range_filter == 'all' %}active{% endif %}">
+            <i class="bi bi-infinity me-1"></i>All Time
+        </a>
+    </div>
+</div>
+
+<!-- 2. Filter Bar -->
+<div class="ems-card p-3 mb-4 shadow-sm">
+    <form method="GET" class="row g-2 align-items-end">
+        <input type="hidden" name="range" value="{{ range_filter }}">
+
+        <div class="col-12 col-md-2">
+            <label class="form-label small text-secondary mb-1">Search</label>
+            <input type="text" name="q" value="{{ search_query }}" class="form-control form-control-sm ems-input" placeholder="Student / Subject">
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label class="form-label small text-secondary mb-1">Class</label>
+            <select name="course" class="form-select form-select-sm ems-input">
+                <option value="">All Classes</option>
+                {% for c in courses %}
+                    <option value="{{ c.id }}" {% if selected_course == c.id|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label class="form-label small text-secondary mb-1">Subject</label>
+            <select name="subject" class="form-select form-select-sm ems-input">
+                <option value="">All Subjects</option>
+                {% for sub in subjects %}
+                    <option value="{{ sub.id }}" {% if selected_subject == sub.id|stringformat:'s' %}selected{% endif %}>{{ sub.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-6 col-md-1">
+            <label class="form-label small text-secondary mb-1">Lecture</label>
+            <select name="lecture" class="form-select form-select-sm ems-input">
+                <option value="">All</option>
+                <option value="1" {% if selected_lecture == '1' %}selected{% endif %}>1</option>
+                <option value="2" {% if selected_lecture == '2' %}selected{% endif %}>2</option>
+                <option value="3" {% if selected_lecture == '3' %}selected{% endif %}>3</option>
+                <option value="4" {% if selected_lecture == '4' %}selected{% endif %}>4</option>
+            </select>
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label class="form-label small text-secondary mb-1">Status</label>
+            <select name="status" class="form-select form-select-sm ems-input">
+                <option value="">All</option>
+                <option value="present" {% if status_filter == 'present' %}selected{% endif %}>Present</option>
+                <option value="absent" {% if status_filter == 'absent' %}selected{% endif %}>Absent</option>
+                {% comment %} <option value="late" {% if status_filter == 'late' %}selected{% endif %}>Late</option> {% endcomment %}
+            </select>
+        </div>
+
+        <div class="col-8 col-md-2">
+            <label class="form-label small text-secondary mb-1">Exact Date</label>
+            <input type="date" name="date" value="{{ date_filter }}" class="form-control form-control-sm ems-input">
+        </div>
+
+        <div class="col-4 col-md-1 d-flex gap-1">
+            <button type="submit" class="btn btn-success btn-sm flex-grow-1 fw-semibold" title="Apply Filter">
+                <i class="bi bi-funnel-fill"></i>
+            </button>
+            <a href="{% url 'attendance_list' %}" class="btn btn-outline-secondary btn-sm" title="Reset">
+                <i class="bi bi-arrow-counterclockwise"></i>
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- 3. Summary Stat Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="stat-card p-3">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-secondary mb-1">Total Records</div>
+                    <div class="fs-3 fw-bold text-white">{{ total_records }}</div>
+                </div>
+                <i class="bi bi-collection fs-2 text-secondary opacity-50"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="stat-card p-3">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-success mb-1">Present</div>
+                    <div class="fs-3 fw-bold text-success">{{ present_count }}</div>
+                </div>
+                <i class="bi bi-check-circle-fill fs-2 text-success opacity-75"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="stat-card p-3">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-danger mb-1">Absent</div>
+                    <div class="fs-3 fw-bold text-danger">{{ absent_count }}</div>
+                </div>
+                <i class="bi bi-x-circle-fill fs-2 text-danger opacity-75"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="stat-card p-3">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-info mb-1">Attendance %</div>
+                    <div class="fs-3 fw-bold text-info">{{ overall_pct }}%</div>
+                </div>
+                <i class="bi bi-graph-up-arrow fs-2 text-info opacity-75"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 4. Three Charts Row -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-4">
+        <div class="ems-card p-3 h-100 shadow-sm">
+            <h6 class="fw-bold text-white mb-3 d-flex align-items-center">
+                <i class="bi bi-building text-primary me-2"></i>All Class Attendance
+            </h6>
+            <div class="chart-box"><canvas id="classChart"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="ems-card p-3 h-100 shadow-sm">
+            <h6 class="fw-bold text-white mb-3 d-flex align-items-center">
+                <i class="bi bi-book text-info me-2"></i>Subject-wise Attendance
+            </h6>
+            <div class="chart-box"><canvas id="subjectChart"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="ems-card p-3 h-100 shadow-sm">
+            <h6 class="fw-bold text-white mb-3 d-flex align-items-center">
+                <i class="bi bi-clock-history text-warning me-2"></i>Lecture-wise (1–4)
+            </h6>
+            <div class="chart-box"><canvas id="lectureChart"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<!-- 5. User-Friendly Class Tabs (Ek baar me sirf 1 Class dikhegi) -->
+{% if class_groups %}
+<div class="ems-card overflow-hidden shadow-sm mb-4">
+    <!-- Tab Buttons Header -->
+    <div class="class-header p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <ul class="nav nav-pills gap-2" id="classTabs" role="tablist">
+            {% for group in class_groups %}
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-semibold px-3 py-2 {% if forloop.first %}active{% endif %}"
+                        id="tab-btn-{{ group.course.id }}"
+                        data-bs-toggle="pill"
+                        data-bs-target="#tab-pane-{{ group.course.id }}"
+                        type="button"
+                        role="tab">
+                    <i class="bi bi-building me-1"></i>{{ group.course.name }}
+                    <span class="badge bg-dark bg-opacity-50 text-light ms-1">{{ group.records|length }}</span>
+                </button>
+            </li>
+            {% endfor %}
+        </ul>
+
+        <!-- Instant Search inside active class -->
+        <div class="input-group input-group-sm" style="max-width: 230px;">
+            <span class="input-group-text bg-dark border-secondary text-secondary"><i class="bi bi-search"></i></span>
+            <input type="text" id="activeTabSearch" class="form-control ems-input"
+                   placeholder="Search student/subject..." onkeyup="filterActiveTab()">
+        </div>
+    </div>
+
+    <!-- Tab Content Panes -->
+    <div class="tab-content" id="classTabsContent">
+        {% for group in class_groups %}
+        <div class="tab-pane fade {% if forloop.first %}show active{% endif %}"
+             id="tab-pane-{{ group.course.id }}"
+             role="tabpanel">
+
+            <!-- Selected Class Mini Summary + Per-Class CSV Button -->
+            <div class="px-3 py-2 border-bottom border-secondary d-flex justify-content-between align-items-center flex-wrap gap-2" style="background: #151b23;">
+                <span class="fw-semibold text-white">
+                    Showing: <span class="text-info">{{ group.course.name }}</span>
+                </span>
+                <div class="d-flex align-items-center flex-wrap gap-2 small">
+                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1">
+                        <i class="bi bi-check-circle me-1"></i>Present: {{ group.present }}
+                    </span>
+                    <span class="badge bg-danger-subtle text-danger border border-danger px-2 py-1">
+                        <i class="bi bi-x-circle me-1"></i>Absent: {{ group.absent }}
+                    </span>
+                    <span class="badge bg-warning-subtle text-warning border border-warning px-2 py-1">
+                        <i class="bi bi-clock me-1"></i>Late: {{ group.late }}
+                    </span>
+                    <a href="?export=csv&range={{ range_filter }}&course={{ group.course.id }}&subject={{ selected_subject }}&lecture={{ selected_lecture }}&status={{ status_filter }}&date={{ date_filter }}&q={{ search_query }}"
+                       class="btn btn-sm btn-outline-success py-1 px-2">
+                        <i class="bi bi-download me-1"></i>{{ group.course.name }} CSV
+                    </a>
+                </div>
+            </div>
+
+            <!-- Table -->
+            <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle mb-0">
+                    <thead style="background-color: #1c222b;">
+                        <tr class="text-secondary small text-uppercase">
+                            <th class="ps-4" style="width: 55px;">#</th>
+                            <th>Date</th>
+                            <th>Student</th>
+                            <th>Subject</th>
+                            <th class="text-center">Lecture</th>
+                            <th class="text-end pe-4">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rec in group.records %}
+                        <tr>
+                            <td class="ps-4 text-secondary">{{ forloop.counter }}</td>
+                            <td class="small text-light text-nowrap">{{ rec.date|date:"d M Y"|default:rec.date }}</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="avatar-dot">{{ rec.student.username|slice:":1" }}</span>
+                                    <span class="fw-semibold text-white">{{ rec.student.get_full_name|default:rec.student.username }}</span>
+                                </div>
+                            </td>
+                            <td class="text-light">{{ rec.subject.name }}</td>
+                            <td class="text-center">
+                                <span class="badge bg-secondary-subtle text-light border border-secondary">Lec {{ rec.lecture }}</span>
+                            </td>
+                            <td class="text-end pe-4">
+                                {% if rec.status == 'present' %}
+                                    <span class="badge rounded-pill bg-success-subtle text-success border border-success px-3">Present</span>
+                                {% elif rec.status == 'absent' %}
+                                    <span class="badge rounded-pill bg-danger-subtle text-danger border border-danger px-3">Absent</span>
+                                {% else %}
+                                    <span class="badge rounded-pill bg-warning-subtle text-warning border border-warning px-3">Late</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% else %}
+<div class="ems-card p-5 text-center text-secondary">
+    <i class="bi bi-calendar2-x fs-1 d-block mb-2 opacity-50"></i>
+    Is time range aur filter ke liye koi attendance record nahi mila.
+</div>
+{% endif %}
+
+<script>
+    const chartOpts = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: { position: 'bottom', labels: { color: '#c9d1d9', boxWidth: 12, padding: 12 } }
+        },
+        scales: {
+            x: { ticks: { color: '#9aa4b2' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+            y: { beginAtZero: true, ticks: { color: '#9aa4b2', precision: 0 }, grid: { color: 'rgba(255,255,255,0.07)' } }
+        }
+    };
+
+    new Chart(document.getElementById('classChart'), {
+        type: 'bar',
+        data: {
+            labels: {{ class_labels_json|safe }},
+            datasets: [
+                { label: 'Present', data: {{ class_present_json|safe }}, backgroundColor: '#198754', borderRadius: 6 },
+                { label: 'Absent', data: {{ class_absent_json|safe }}, backgroundColor: '#dc3545', borderRadius: 6 }
+            ]
+        },
+        options: chartOpts
+    });
+
+    new Chart(document.getElementById('subjectChart'), {
+        type: 'bar',
+        data: {
+            labels: {{ subject_labels_json|safe }},
+            datasets: [
+                { label: 'Present', data: {{ subject_present_json|safe }}, backgroundColor: '#0dcaf0', borderRadius: 6 },
+                { label: 'Absent', data: {{ subject_absent_json|safe }}, backgroundColor: '#ef4444', borderRadius: 6 }
+            ]
+        },
+        options: chartOpts
+    });
+
+    new Chart(document.getElementById('lectureChart'), {
+        type: 'bar',
+        data: {
+            labels: {{ lecture_labels_json|safe }},
+            datasets: [
+                { label: 'Present', data: {{ lecture_present_json|safe }}, backgroundColor: '#20c997', borderRadius: 6 },
+                { label: 'Absent', data: {{ lecture_absent_json|safe }}, backgroundColor: '#f59e0b', borderRadius: 6 }
+            ]
+        },
+        options: chartOpts
+    });
+
+    // Live Search inside currently active Class Tab
+    function filterActiveTab() {
+        const q = document.getElementById('activeTabSearch').value.toLowerCase();
+        const activePane = document.querySelector('#classTabsContent .tab-pane.active');
+        if (!activePane) return;
+        activePane.querySelectorAll('tbody tr').forEach(tr => {
+            tr.style.display = tr.innerText.toLowerCase().includes(q) ? '' : 'none';
+        });
+    }
+
+    document.querySelectorAll('#classTabs button[data-bs-toggle="pill"]').forEach(btn => {
+        btn.addEventListener('shown.bs.tab', filterActiveTab);
+    });
+</script>
+{% endblock %}

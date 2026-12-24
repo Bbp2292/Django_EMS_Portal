@@ -1,0 +1,513 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Student Dashboard | EMS Portal{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+<style>
+    .student-hero {
+        background: linear-gradient(135deg, #0d253f 0%, #14364a 55%, #14181f 100%);
+        border: 1px solid #264055;
+        border-radius: 16px;
+    }
+    .ems-card {
+        background: #14181f;
+        border: 1px solid #262d38;
+        border-radius: 16px;
+    }
+    .stat-card {
+        background: linear-gradient(145deg, #181e27, #12161c);
+        border: 1px solid #28303d;
+        border-radius: 14px;
+        transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+    .stat-card:hover {
+        transform: translateY(-2px);
+        border-color: #0dcaf0;
+    }
+    .student-avatar {
+        width: 58px;
+        height: 58px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #0dcaf0, #0d6efd);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        font-weight: 800;
+        color: #0b1117;
+        text-transform: uppercase;
+        flex-shrink: 0;
+        box-shadow: 0 0 18px rgba(13, 202, 240, 0.25);
+    }
+    .chart-box {
+        position: relative;
+        height: 270px;
+        width: 100%;
+    }
+</style>
+
+<!-- 1. Welcome Hero Header -->
+<div class="student-hero p-4 mb-4 shadow-sm no-print">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <div class="student-avatar">{{ user.username|slice:":1" }}</div>
+            <div>
+                <span class="badge bg-info-subtle text-info border border-info rounded-pill px-3 py-1 mb-1">
+                    <i class="bi bi-mortarboard-fill me-1"></i>Student Portal
+                </span>
+                <h3 class="fw-bold text-white mb-0">
+                    Welcome, {{ user.get_full_name|default:user.username }}
+                </h3>
+                <p class="text-secondary small mb-0 mt-1">
+                    Class: <strong class="text-info">{{ user.course.name|default:"Not Assigned" }}</strong>
+                    &bull; Username: <strong class="text-white">{{ user.username }}</strong>
+                </p>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'attendance_list' %}" class="btn btn-outline-success btn-sm px-3">
+                <i class="bi bi-calendar-check me-1"></i>Attendance
+            </a>
+            <a href="{% url 'student_profile' %}" class="btn btn-outline-warning btn-sm px-3">
+                <i class="bi bi-person-gear me-1"></i>Profile / Password
+            </a>
+            <button type="button" onclick="downloadMarksheet()" class="btn btn-light btn-sm px-3 fw-semibold">
+                <i class="bi bi-download me-1"></i>Download Marksheet
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Summary KPI Cards -->
+<div class="row g-3 mb-4 no-print">
+    <div class="col-6 col-lg-3">
+        <div class="stat-card p-3">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-secondary mb-1">Attendance %</div>
+                    <div class="fs-3 fw-bold {% if attendance_pct >= 75 %}text-success{% else %}text-warning{% endif %}">
+                        {{ attendance_pct }}%
+                    </div>
+                    <div class="small text-secondary">{{ present_count }} / {{ total_classes }} classes</div>
+                </div>
+                <i class="bi bi-graph-up-arrow fs-2 {% if attendance_pct >= 75 %}text-success{% else %}text-warning{% endif %} opacity-75"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="stat-card p-3">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-info mb-1">Average Score</div>
+                    <div class="fs-3 fw-bold text-info">{{ avg_marks_pct }}%</div>
+                    <div class="small text-secondary">{{ marks_list|length }} exams</div>
+                </div>
+                <i class="bi bi-award fs-2 text-info opacity-75"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="stat-card p-3">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-success mb-1">Fees Paid</div>
+                    <div class="fs-3 fw-bold text-success">₹{{ total_paid|floatformat:0 }}</div>
+                    <div class="small text-secondary">total received</div>
+                </div>
+                <i class="bi bi-cash-coin fs-2 text-success opacity-75"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="stat-card p-3">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-warning mb-1">Pending Fees</div>
+                    <div class="fs-3 fw-bold {% if pending_fees_count > 0 %}text-danger{% else %}text-success{% endif %}">
+                        {{ pending_fees_count }}
+                    </div>
+                    <div class="small text-secondary">installment(s)</div>
+                </div>
+                <i class="bi bi-exclamation-circle fs-2 {% if pending_fees_count > 0 %}text-danger{% else %}text-success{% endif %} opacity-75"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 3. Full-Width Attendance Chart -->
+<div class="ems-card p-4 mb-4 shadow-sm no-print">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h6 class="fw-bold text-white mb-0">
+            <i class="bi bi-bar-chart-fill text-success me-2"></i>Attendance Overview
+        </h6>
+        <div class="d-flex gap-2 small">
+            <span class="badge bg-success-subtle text-success border border-success px-2 py-1">Present: {{ present_count }}</span>
+            <span class="badge bg-danger-subtle text-danger border border-danger px-2 py-1">Absent: {{ absent_count }}</span>
+            <span class="badge bg-warning-subtle text-warning border border-warning px-2 py-1">Late: {{ late_count }}</span>
+        </div>
+    </div>
+    <div class="chart-box">
+        <canvas id="studentAttChart"></canvas>
+    </div>
+</div>
+
+<!-- 4. Exam Marks & Grades -->
+<div id="marksheetSection" class="ems-card overflow-hidden mb-4 shadow-sm no-print">
+    <div class="p-3 border-bottom border-secondary d-flex justify-content-between align-items-center" style="background:#19202a;">
+        <h6 class="fw-bold text-white mb-0">
+            <i class="bi bi-award-fill text-warning me-2"></i>My Exam Marks & Grades
+        </h6>
+        <span class="badge bg-info text-dark fw-semibold">Average: {{ avg_marks_pct }}%</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-dark table-hover align-middle mb-0">
+            <thead style="background:#1c222b;">
+                <tr class="text-secondary small text-uppercase">
+                    <th class="ps-4">Exam</th>
+                    <th>Subject</th>
+                    <th>Date</th>
+                    <th class="text-center">Marks</th>
+                    <th class="text-center pe-4">Grade</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in marks_list %}
+                <tr>
+                    <td class="ps-4 fw-semibold text-white">{{ m.exam.name }}</td>
+                    <td class="text-light">{{ m.subject.name }}</td>
+                    <td class="small text-secondary text-nowrap">{{ m.exam.date|date:"d M Y" }}</td>
+                    <td class="text-center fw-bold text-info">{{ m.marks_obtained }} / {{ m.exam.total_marks }}</td>
+                    <td class="text-center pe-4">
+                        <span class="badge rounded-pill px-3 {% if m.grade == 'F' %}bg-danger{% elif m.grade == 'A+' or m.grade == 'A' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                            {{ m.grade }}
+                        </span>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center text-secondary py-4">Abhi koi exam marks add nahi hue hain.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 5. Fees Status -->
+<div class="ems-card overflow-hidden mb-4 shadow-sm no-print">
+    <div class="p-3 border-bottom border-secondary" style="background:#19202a;">
+        <h6 class="fw-bold text-white mb-0">
+            <i class="bi bi-receipt-cutoff text-success me-2"></i>My Fee Status
+        </h6>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-dark table-hover align-middle mb-0">
+            <thead style="background:#1c222b;">
+                <tr class="text-secondary small text-uppercase">
+                    <th class="ps-4">#</th>
+                    <th>Amount</th>
+                    <th>Date</th>
+                    <th class="text-end pe-4">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for fee in fees_list %}
+                <tr>
+                    <td class="ps-4 text-secondary">{{ forloop.counter }}</td>
+                    <td class="fw-semibold text-white">₹{{ fee.amount }}</td>
+                    <td class="small text-secondary text-nowrap">{{ fee.date|date:"d M Y"|default:"—" }}</td>
+                    <td class="text-end pe-4">
+                        {% if fee.status|lower == 'paid' %}
+                            <span class="badge rounded-pill bg-success-subtle text-success border border-success px-3">Paid</span>
+                        {% else %}
+                            <span class="badge rounded-pill bg-warning-subtle text-warning border border-warning px-3">{{ fee.status|title }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="text-center text-secondary py-4">No fee records found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 6. Recent Attendance Logs (View All removed) -->
+<div class="ems-card overflow-hidden shadow-sm no-print">
+    <div class="p-3 border-bottom border-secondary" style="background:#19202a;">
+        <h6 class="fw-bold text-white mb-0">
+            <i class="bi bi-clock-history text-success me-2"></i>Recent Attendance
+        </h6>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-dark table-hover align-middle mb-0">
+            <thead style="background:#1c222b;">
+                <tr class="text-secondary small text-uppercase">
+                    <th class="ps-4">Date</th>
+                    <th>Subject</th>
+                    <th class="text-center">Lecture</th>
+                    <th class="text-end pe-4">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rec in recent_attendance %}
+                <tr>
+                    <td class="ps-4 small text-light text-nowrap">{{ rec.date|date:"d M Y"|default:rec.date }}</td>
+                    <td class="text-white">{{ rec.subject.name }}</td>
+                    <td class="text-center"><span class="badge bg-secondary-subtle text-light border border-secondary">Lec {{ rec.lecture }}</span></td>
+                    <td class="text-end pe-4">
+                        {% if rec.status == 'present' %}
+                            <span class="badge rounded-pill bg-success-subtle text-success border border-success px-3">Present</span>
+                        {% elif rec.status == 'absent' %}
+                            <span class="badge rounded-pill bg-danger-subtle text-danger border border-danger px-3">Absent</span>
+                        {% else %}
+                            <span class="badge rounded-pill bg-warning-subtle text-warning border border-warning px-3">Late</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="text-center text-secondary py-4">Abhi koi attendance record nahi hai.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Hidden Official A4 Marksheet Template (Sirf PDF Download ke liye) -->
+<div style="position: fixed; left: -9999px; top: 0; z-index: -1;">
+    <div id="officialMarksheetPdf" style="width: 794px; padding: 28px; background: #ffffff; color: #111827; font-family: 'Segoe UI', Arial, sans-serif;">
+        <!-- Outer Double Border -->
+        <div style="border: 3px double #1e3a5f; padding: 22px; min-height: 1020px; position: relative;">
+
+            <!-- Header -->
+            <div style="text-align: center; border-bottom: 2px solid #1e3a5f; padding-bottom: 14px; margin-bottom: 18px;">
+                <div style="font-size: 12px; letter-spacing: 2px; color: #4b5563; text-transform: uppercase; font-weight: 600;">
+                    Education Management System
+                </div>
+                <h2 style="margin: 6px 0 4px 0; color: #1e3a5f; font-weight: 800; font-size: 26px; letter-spacing: 0.5px;">
+                    EMS PORTAL
+                </h2>
+                <div style="font-size: 13px; color: #374151; margin-bottom: 8px;">
+                    Academic Performance &amp; Official Statement of Marks
+                </div>
+                <span style="display: inline-block; background: #1e3a5f; color: #ffffff; padding: 4px 18px; font-size: 12px; font-weight: 700; letter-spacing: 1px; border-radius: 3px;">
+                    STATEMENT OF MARKS
+                </span>
+            </div>
+
+            <!-- Student Info Grid -->
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 13px;">
+                <tr>
+                    <td style="padding: 7px 10px; border: 1px solid #cbd5e1; background: #f8fafc; width: 22%; font-weight: 700; color: #1e3a5f;">Student Name</td>
+                    <td style="padding: 7px 10px; border: 1px solid #cbd5e1; width: 28%;">{{ user.get_full_name|default:user.username }}</td>
+                    <td style="padding: 7px 10px; border: 1px solid #cbd5e1; background: #f8fafc; width: 22%; font-weight: 700; color: #1e3a5f;">Roll / Username</td>
+                    <td style="padding: 7px 10px; border: 1px solid #cbd5e1; width: 28%;">{{ user.username }}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 7px 10px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 700; color: #1e3a5f;">Class / Course</td>
+                    <td style="padding: 7px 10px; border: 1px solid #cbd5e1;">{{ user.course.name|default:"Not Assigned" }}</td>
+                    <td style="padding: 7px 10px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 700; color: #1e3a5f;">Email ID</td>
+                    <td style="padding: 7px 10px; border: 1px solid #cbd5e1;">{{ user.email|default:"—" }}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 7px 10px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 700; color: #1e3a5f;">Attendance</td>
+                    <td style="padding: 7px 10px; border: 1px solid #cbd5e1;">{{ attendance_pct }}% ({{ present_count }} / {{ total_classes }} classes)</td>
+                    <td style="padding: 7px 10px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 700; color: #1e3a5f;">Issue Date</td>
+                    <td style="padding: 7px 10px; border: 1px solid #cbd5e1;" id="pdfIssueDate"></td>
+                </tr>
+            </table>
+
+            <!-- Marks Table -->
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 13px;" id="pdfMarksTable">
+                <thead>
+                    <tr style="background: #1e3a5f; color: #ffffff;">
+                        <th style="padding: 9px 8px; border: 1px solid #1e3a5f; text-align: center; width: 42px;">Sr.</th>
+                        <th style="padding: 9px 10px; border: 1px solid #1e3a5f; text-align: left;">Exam Name</th>
+                        <th style="padding: 9px 10px; border: 1px solid #1e3a5f; text-align: left;">Subject</th>
+                        <th style="padding: 9px 8px; border: 1px solid #1e3a5f; text-align: center; width: 95px;">Exam Date</th>
+                        <th style="padding: 9px 8px; border: 1px solid #1e3a5f; text-align: center; width: 85px;">Max Marks</th>
+                        <th style="padding: 9px 8px; border: 1px solid #1e3a5f; text-align: center; width: 90px;">Obtained</th>
+                        <th style="padding: 9px 8px; border: 1px solid #1e3a5f; text-align: center; width: 65px;">Grade</th>
+                        <th style="padding: 9px 8px; border: 1px solid #1e3a5f; text-align: center; width: 70px;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in marks_list %}
+                    <tr class="pdf-mark-row" data-obtained="{{ m.marks_obtained }}" data-total="{{ m.exam.total_marks }}" data-grade="{{ m.grade }}" style="{% cycle 'background:#ffffff;' 'background:#f8fafc;' %}">
+                        <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;">{{ forloop.counter }}</td>
+                        <td style="padding: 8px 10px; border: 1px solid #cbd5e1; font-weight: 600;">{{ m.exam.name }}</td>
+                        <td style="padding: 8px 10px; border: 1px solid #cbd5e1;">{{ m.subject.name }}</td>
+                        <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center; font-size: 12px;">{{ m.exam.date|date:"d-m-Y" }}</td>
+                        <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center;">{{ m.exam.total_marks }}</td>
+                        <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center; font-weight: 700;">{{ m.marks_obtained }}</td>
+                        <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center; font-weight: 700; color: {% if m.grade == 'F' %}#b91c1c{% else %}#15803d{% endif %};">{{ m.grade }}</td>
+                        <td style="padding: 8px; border: 1px solid #cbd5e1; text-align: center; font-weight: 700; font-size: 11px; color: {% if m.grade == 'F' %}#b91c1c{% else %}#15803d{% endif %};">
+                            {% if m.grade == 'F' %}FAIL{% else %}PASS{% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" style="padding: 20px; border: 1px solid #cbd5e1; text-align: center; color: #6b7280;">
+                            No exam marks recorded yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr style="background: #eef2f7; font-weight: 800; color: #1e3a5f;">
+                        <td colspan="4" style="padding: 9px 10px; border: 1px solid #cbd5e1; text-align: right;">GRAND TOTAL</td>
+                        <td style="padding: 9px 8px; border: 1px solid #cbd5e1; text-align: center;" id="pdfGrandMax">0</td>
+                        <td style="padding: 9px 8px; border: 1px solid #cbd5e1; text-align: center;" id="pdfGrandObtained">0</td>
+                        <td colspan="2" style="padding: 9px 8px; border: 1px solid #cbd5e1; text-align: center;">{{ avg_marks_pct }}%</td>
+                    </tr>
+                </tfoot>
+            </table>
+
+            <!-- Result Summary Box -->
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 13px;">
+                <tr>
+                    <td style="padding: 10px; border: 1px solid #cbd5e1; background: #f8fafc; width: 33%; text-align: center;">
+                        <div style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Percentage</div>
+                        <div style="font-size: 20px; font-weight: 800; color: #1e3a5f; margin-top: 2px;">{{ avg_marks_pct }}%</div>
+                    </td>
+                    <td style="padding: 10px; border: 1px solid #cbd5e1; background: #f8fafc; width: 33%; text-align: center;">
+                        <div style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Final Result</div>
+                        <div style="font-size: 20px; font-weight: 800; margin-top: 2px;" id="pdfFinalResult">PASS</div>
+                    </td>
+                    <td style="padding: 10px; border: 1px solid #cbd5e1; background: #f8fafc; width: 34%; text-align: center;">
+                        <div style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Total Exams</div>
+                        <div style="font-size: 20px; font-weight: 800; color: #1e3a5f; margin-top: 2px;">{{ marks_list|length }}</div>
+                    </td>
+                </tr>
+            </table>
+
+            <!-- Grading Scale -->
+            <div style="border: 1px solid #cbd5e1; padding: 10px 12px; background: #f8fafc; font-size: 11px; color: #374151; margin-bottom: 40px;">
+                <strong>Grading Scale:</strong>
+                &nbsp; A+ (90–100%) &nbsp;|&nbsp;
+                A (80–89%) &nbsp;|&nbsp;
+                B (70–79%) &nbsp;|&nbsp;
+                C (60–69%) &nbsp;|&nbsp;
+                D (40–59%) &nbsp;|&nbsp;
+                F (Below 40% - Fail)
+            </div>
+
+            <!-- Signatures Footer -->
+            <div style="position: absolute; bottom: 26px; left: 22px; right: 22px;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; color: #1e3a5f;">
+                    <tr>
+                        <td style="width: 33%; padding-top: 32px;">
+                            <div style="border-top: 1px solid #334155; display: inline-block; width: 150px; padding-top: 5px; font-weight: 600;">
+                                Class Teacher
+                            </div>
+                        </td>
+                        <td style="width: 33%; padding-top: 32px;">
+                            <div style="border-top: 1px solid #334155; display: inline-block; width: 150px; padding-top: 5px; font-weight: 600;">
+                                Controller of Exams
+                            </div>
+                        </td>
+                        <td style="width: 34%; padding-top: 32px;">
+                            <div style="border-top: 1px solid #334155; display: inline-block; width: 150px; padding-top: 5px; font-weight: 600;">
+                                Principal / Director
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+                <div style="text-align: center; font-size: 10px; color: #64748b; margin-top: 14px;">
+                    This is a computer-generated marksheet issued by EMS Portal.
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script>
+    // Attendance Bar Chart
+    new Chart(document.getElementById('studentAttChart'), {
+        type: 'bar',
+        data: {
+            labels: {{ att_labels_json|safe }},
+            datasets: [
+                { label: 'Present', data: {{ att_present_json|safe }}, backgroundColor: '#198754', borderRadius: 6 },
+                { label: 'Absent', data: {{ att_absent_json|safe }}, backgroundColor: '#dc3545', borderRadius: 6 }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom', labels: { color: '#c9d1d9', boxWidth: 12 } }
+            },
+            scales: {
+                x: { ticks: { color: '#9aa4b2' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                y: { beginAtZero: true, ticks: { color: '#9aa4b2', precision: 0 }, grid: { color: 'rgba(255,255,255,0.07)' } }
+            }
+        }
+    });
+
+    // Download Official A4 Marksheet as PDF
+    function downloadMarksheet() {
+        // 1. Issue Date set karo
+        const today = new Date();
+        const formattedDate = today.toLocaleDateString('en-IN', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+        });
+        document.getElementById('pdfIssueDate').textContent = formattedDate;
+
+        // 2. Grand Total & Final Result calculate karo
+        let grandObtained = 0;
+        let grandMax = 0;
+        let hasFail = false;
+
+        const rows = document.querySelectorAll('.pdf-mark-row');
+        rows.forEach(row => {
+            grandObtained += parseFloat(row.dataset.obtained || 0);
+            grandMax += parseFloat(row.dataset.total || 0);
+            if ((row.dataset.grade || '').trim().toUpperCase() === 'F') {
+                hasFail = true;
+            }
+        });
+
+        document.getElementById('pdfGrandMax').textContent = grandMax;
+        document.getElementById('pdfGrandObtained').textContent = grandObtained;
+
+        const resultEl = document.getElementById('pdfFinalResult');
+        if (rows.length === 0) {
+            resultEl.textContent = 'N/A';
+            resultEl.style.color = '#64748b';
+        } else if (hasFail) {
+            resultEl.textContent = 'FAIL';
+            resultEl.style.color = '#b91c1c';
+        } else {
+            resultEl.textContent = 'PASS';
+            resultEl.style.color = '#15803d';
+        }
+
+        // 3. Official A4 PDF generate & download karo
+        const element = document.getElementById('officialMarksheetPdf');
+        const opt = {
+            margin: 0,
+            filename: 'Marksheet_{{ user.username }}.pdf',
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+
+        html2pdf().set(opt).from(element).save();
+    }
+</script>
+{% endblock %}

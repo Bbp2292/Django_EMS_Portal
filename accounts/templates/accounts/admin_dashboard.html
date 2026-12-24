@@ -1,0 +1,106 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Admin Dashboard | EMS{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-0">Admin Dashboard</h2>
+        <p class="text-secondary small mb-0">Live overview of your Education Management System</p>
+    </div>
+    <a href="/admin/" class="btn btn-outline-info btn-sm">Open Django Admin</a>
+</div>
+
+<!-- Live Stat Cards -->
+<div class="row g-3 mb-4">
+    <!-- Total Students -->
+    <div class="col-md-3 col-6">
+        <div class="card border-primary bg-dark h-100">
+            <div class="card-body">
+                <h6 class="text-primary text-uppercase small fw-bold">Total Students</h6>
+                <h2 class="display-6 fw-bold text-white mb-1">{{ total_students }}</h2>
+                <a href="/admin/accounts/user/?role__exact=student" class="text-decoration-none small text-secondary">
+                    View students &rarr;
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Total Teachers -->
+    <div class="col-md-3 col-6">
+        <div class="card border-success bg-dark h-100">
+            <div class="card-body">
+                <h6 class="text-success text-uppercase small fw-bold">Total Teachers</h6>
+                <h2 class="display-6 fw-bold text-white mb-1">{{ total_teachers }}</h2>
+                <a href="/admin/accounts/user/?role__exact=teacher" class="text-decoration-none small text-secondary">
+                    View teachers &rarr;
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Total Courses -->
+    <div class="col-md-3 col-6">
+        <div class="card border-warning bg-dark h-100">
+            <div class="card-body">
+                <h6 class="text-warning text-uppercase small fw-bold">Total Courses</h6>
+                <h2 class="display-6 fw-bold text-white mb-1">{{ total_courses }}</h2>
+                <a href="/academics/" class="text-decoration-none small text-secondary">
+                    Manage courses &rarr;
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pending Fees -->
+    <div class="col-md-3 col-6">
+        <div class="card border-danger bg-dark h-100">
+            <div class="card-body">
+                <h6 class="text-danger text-uppercase small fw-bold">Pending Fees</h6>
+                <h2 class="display-6 fw-bold text-white mb-1">{{ pending_fees_count }}</h2>
+                <span class="small text-secondary d-block">Total Due: &#8377;{{ pending_fees_amount }}</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Management Links -->
+<h5 class="fw-bold mb-3">Quick Actions</h5>
+<div class="row g-3">
+    <div class="col-md-3 col-6">
+        <div class="card border-secondary h-100">
+            <div class="card-body">
+                <h6 class="text-light">Users & Roles</h6>
+                <p class="small text-secondary mb-2">Add or edit students, teachers & parents.</p>
+                <a href="/admin/accounts/user/" class="btn btn-sm btn-primary">Manage</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card border-secondary h-100">
+            <div class="card-body">
+                <h6 class="text-light">Academics</h6>
+                <p class="small text-secondary mb-2">Manage classes, courses & subjects.</p>
+                <a href="/academics/" class="btn btn-sm btn-success">Open</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card border-secondary h-100">
+            <div class="card-body">
+                <h6 class="text-light">Attendance</h6>
+                <p class="small text-secondary mb-2">Monitor daily attendance logs.</p>
+                <a href="/attendance/" class="btn btn-sm btn-warning">Open</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card border-secondary h-100">
+            <div class="card-body">
+                <h6 class="text-light">Exams & Fees</h6>
+                <p class="small text-secondary mb-2">View results and pending fee bills.</p>
+                <a href="/fees/" class="btn btn-sm btn-danger">Open</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

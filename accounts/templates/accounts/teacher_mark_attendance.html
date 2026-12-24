@@ -1,0 +1,300 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Mark Attendance | EMS Portal{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+<style>
+    .att-card {
+        background: #14181f;
+        border: 1px solid #262d38;
+        border-radius: 14px;
+    }
+    .stat-box {
+        background: #1a2029;
+        border: 1px solid #2b3340;
+        border-radius: 12px;
+        transition: transform 0.15s ease;
+    }
+    .stat-box:hover {
+        transform: translateY(-2px);
+    }
+    .att-checkbox {
+        width: 1.45rem;
+        height: 1.45rem;
+        cursor: pointer;
+        border: 2px solid #495057;
+        background-color: #1e242d;
+    }
+    .att-checkbox:checked {
+        background-color: #198754;
+        border-color: #198754;
+    }
+    .student-row {
+        transition: background-color 0.15s ease;
+    }
+    .student-row.is-absent {
+        background-color: rgba(220, 53, 69, 0.08) !important;
+    }
+    .avatar-circle {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #0d6efd, #6610f2);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 0.85rem;
+        color: #fff;
+        text-transform: uppercase;
+    }
+    .sticky-save-bar {
+        position: sticky;
+        bottom: 12px;
+        z-index: 1020;
+        background: rgba(20, 24, 31, 0.96);
+        backdrop-filter: blur(8px);
+        border: 1px solid #2b3340;
+        border-radius: 12px;
+    }
+</style>
+
+<!-- Page Header -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold text-white mb-1">
+            <i class="bi bi-calendar2-check-fill text-success me-2"></i>Mark Attendance
+        </h3>
+        <p class="text-secondary small mb-0">Lecture & subject-wise daily student attendance register</p>
+    </div>
+    <a href="{% url 'teacher_dashboard' %}" class="btn btn-outline-light btn-sm px-3">
+        <i class="bi bi-arrow-left me-1"></i>Dashboard
+    </a>
+</div>
+
+<!-- Filter Bar -->
+<div class="att-card p-3 mb-4 shadow-sm">
+    <form method="GET" class="row g-3 align-items-end">
+        <div class="col-12 col-sm-6 col-lg-3">
+            <label class="form-label small text-secondary fw-semibold mb-1">
+                <i class="bi bi-building me-1"></i>Class / Course
+            </label>
+            <select name="course" class="form-select bg-dark border-secondary text-white"
+                    onchange="this.form.subject.value=''; this.form.submit();">
+                {% for c in courses %}
+                    <option value="{{ c.id }}" {% if selected_course and selected_course.id == c.id %}selected{% endif %}>
+                        {{ c.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-3">
+            <label class="form-label small text-secondary fw-semibold mb-1">
+                <i class="bi bi-book me-1"></i>Subject
+            </label>
+            <select name="subject" class="form-select bg-dark border-secondary text-white"
+                    onchange="this.form.submit();">
+                {% for sub in subjects %}
+                    <option value="{{ sub.id }}" {% if selected_subject and selected_subject.id == sub.id %}selected{% endif %}>
+                        {{ sub.name }}
+                    </option>
+                {% empty %}
+                    <option value="">No subject found</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-6 col-sm-6 col-lg-3">
+            <label class="form-label small text-secondary fw-semibold mb-1">
+                <i class="bi bi-clock-history me-1"></i>Lecture
+            </label>
+            <select name="lecture" class="form-select bg-dark border-secondary text-white"
+                    onchange="this.form.submit();">
+                {% for lec in lectures %}
+                    <option value="{{ lec }}" {% if selected_lecture == lec %}selected{% endif %}>
+                        Lecture {{ lec }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-6 col-sm-6 col-lg-3">
+            <label class="form-label small text-secondary fw-semibold mb-1">
+                <i class="bi bi-calendar3 me-1"></i>Date
+            </label>
+            <input type="date" name="date" value="{{ selected_date|date:'Y-m-d' }}"
+                   class="form-control bg-dark border-secondary text-white" onchange="this.form.submit();">
+        </div>
+    </form>
+</div>
+
+{% if selected_subject %}
+<!-- Live Summary Stats -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="stat-box p-3 text-center">
+            <div class="small text-secondary mb-1">Total Students</div>
+            <div class="fs-4 fw-bold text-white" id="total-count">{{ student_list|length }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-box p-3 text-center">
+            <div class="small text-success mb-1"><i class="bi bi-check-circle me-1"></i>Present</div>
+            <div class="fs-4 fw-bold text-success" id="p-count">{{ present_count }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-box p-3 text-center">
+            <div class="small text-danger mb-1"><i class="bi bi-x-circle me-1"></i>Absent</div>
+            <div class="fs-4 fw-bold text-danger" id="a-count">{{ absent_count }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-box p-3 text-center">
+            <div class="small text-info mb-1"><i class="bi bi-graph-up me-1"></i>Attendance %</div>
+            <div class="fs-4 fw-bold text-info" id="pct-count">0%</div>
+        </div>
+    </div>
+</div>
+
+<!-- Info & Quick Actions -->
+<form method="POST">
+    {% csrf_token %}
+    <input type="hidden" name="course" value="{{ selected_course.id }}">
+    <input type="hidden" name="subject" value="{{ selected_subject.id }}">
+    <input type="hidden" name="lecture" value="{{ selected_lecture }}">
+    <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+
+    <div class="att-card overflow-hidden shadow-sm mb-3">
+        <div class="p-3 border-bottom border-secondary d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <span class="badge bg-primary px-2 py-1">{{ selected_course.name }}</span>
+                <span class="badge bg-info text-dark px-2 py-1">{{ selected_subject.name }}</span>
+                <span class="badge bg-warning text-dark px-2 py-1">Lecture {{ selected_lecture }}</span>
+                <span class="text-secondary small ms-1">
+                    <i class="bi bi-person-badge me-1"></i>
+                    {% if selected_subject.teacher %}{{ selected_subject.teacher.get_full_name|default:selected_subject.teacher.username }}{% else %}Unassigned{% endif %}
+                </span>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-success" onclick="toggleAll(true)">
+                    <i class="bi bi-check-all me-1"></i>All Present
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="toggleAll(false)">
+                    <i class="bi bi-x-lg me-1"></i>All Absent
+                </button>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0">
+                <thead style="background-color: #1c222b;">
+                    <tr class="text-secondary small text-uppercase">
+                        <th class="ps-4" style="width: 60px;">#</th>
+                        <th>Student</th>
+                        <th class="d-none d-sm-table-cell">Username</th>
+                        <th class="text-center" style="width: 140px;">Status</th>
+                        <th class="text-center pe-4" style="width: 110px;">Present (✓)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in student_list %}
+                    <tr class="student-row {% if not item.is_present %}is-absent{% endif %}" id="row_{{ item.user.id }}">
+                        <td class="ps-4 text-secondary fw-semibold">{{ forloop.counter }}</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="avatar-circle">{{ item.user.username|slice:":1" }}</span>
+                                <div>
+                                    <div class="fw-semibold text-white">
+                                        {{ item.user.get_full_name|default:item.user.username }}
+                                    </div>
+                                    <div class="text-secondary small d-sm-none">{{ item.user.username }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="text-secondary small d-none d-sm-table-cell">{{ item.user.username }}</td>
+                        <td class="text-center">
+                            <span id="badge_{{ item.user.id }}"
+                                  class="badge rounded-pill {% if item.is_present %}bg-success-subtle text-success border border-success{% else %}bg-danger-subtle text-danger border border-danger{% endif %} px-3 py-1">
+                                {% if item.is_present %}Present{% else %}Absent{% endif %}
+                            </span>
+                        </td>
+                        <td class="text-center pe-4">
+                            <input type="checkbox"
+                                   name="status_{{ item.user.id }}"
+                                   class="form-check-input att-checkbox"
+                                   data-id="{{ item.user.id }}"
+                                   {% if item.is_present %}checked{% endif %}
+                                   onchange="updateRow(this)">
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center py-5 text-secondary">
+                            <i class="bi bi-people fs-1 d-block mb-2 opacity-50"></i>
+                            Is class (<strong>{{ selected_course.name }}</strong>) me koi student nahi mila.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Sticky Save Bar -->
+    <div class="sticky-save-bar p-3 d-flex justify-content-between align-items-center flex-wrap gap-2 shadow">
+        <span class="small text-secondary">
+            <i class="bi bi-info-circle me-1 text-info"></i>
+            Tick (<strong class="text-success">✓</strong>) = Present &nbsp;|&nbsp; Untick = Absent
+        </span>
+        <button type="submit" class="btn btn-success fw-semibold px-4 py-2">
+            <i class="bi bi-save2 me-1"></i>Save Lecture {{ selected_lecture }} Attendance
+        </button>
+    </div>
+</form>
+
+<script>
+    function updateRow(cb) {
+        const id = cb.dataset.id;
+        const row = document.getElementById('row_' + id);
+        const badge = document.getElementById('badge_' + id);
+        if (cb.checked) {
+            row.classList.remove('is-absent');
+            badge.className = 'badge rounded-pill bg-success-subtle text-success border border-success px-3 py-1';
+            badge.textContent = 'Present';
+        } else {
+            row.classList.add('is-absent');
+            badge.className = 'badge rounded-pill bg-danger-subtle text-danger border border-danger px-3 py-1';
+            badge.textContent = 'Absent';
+        }
+        updateCounts();
+    }
+
+    function toggleAll(state) {
+        document.querySelectorAll('.att-checkbox').forEach(cb => {
+            cb.checked = state;
+            updateRow(cb);
+        });
+    }
+
+    function updateCounts() {
+        const all = document.querySelectorAll('.att-checkbox').length;
+        const present = document.querySelectorAll('.att-checkbox:checked').length;
+        const absent = all - present;
+        const pct = all > 0 ? Math.round((present / all) * 100) : 0;
+
+        document.getElementById('p-count').textContent = present;
+        document.getElementById('a-count').textContent = absent;
+        document.getElementById('pct-count').textContent = pct + '%';
+    }
+
+    updateCounts();
+</script>
+{% else %}
+<div class="att-card p-4 text-center text-warning">
+    <i class="bi bi-exclamation-triangle-fill fs-2 d-block mb-2"></i>
+     No subjects found for this class. Please ask the Admin to add a subject for this class first.</div>
+{% endif %}
+{% endblock %}

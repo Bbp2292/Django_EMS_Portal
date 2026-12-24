@@ -1,0 +1,54 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Exams & Results | EMS{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold mb-0">Exams & Results</h2>
+    <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-secondary btn-sm">&larr; Back to Dashboard</a>
+</div>
+
+<h5 class="text-info fw-bold mb-3">Exams</h5>
+<div class="row g-3 mb-4">
+    {% for exam in exams %}
+    <div class="col-md-4">
+        <div class="card border-secondary bg-dark">
+            <div class="card-body">
+                <h5 class="card-title text-white">{{ exam.name }}</h5>
+                <p class="small text-secondary mb-1">Course: {{ exam.course.name }}</p>
+                <p class="small text-secondary mb-0">Date: {{ exam.date }} | Total: {{ exam.total_marks }}</p>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <p class="text-secondary">No exams created yet.</p>
+    {% endfor %}
+</div>
+
+<h5 class="text-warning fw-bold mb-3">Student Marks</h5>
+<div class="table-responsive">
+    <table class="table table-dark table-striped table-bordered border-secondary align-middle">
+        <thead>
+            <tr>
+                <th>Student</th>
+                <th>Exam</th>
+                <th>Subject</th>
+                <th>Marks</th>
+                <th>Grade</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for m in marks %}
+            <tr>
+                <td>{{ m.student.username }}</td>
+                <td>{{ m.exam.name }}</td>
+                <td>{{ m.subject.name }}</td>
+                <td>{{ m.marks_obtained }} / {{ m.exam.total_marks }}</td>
+                <td><span class="badge bg-primary">{{ m.grade }}</span></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-secondary">No marks added yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
