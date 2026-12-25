@@ -6,14 +6,29 @@
 
 <style>
     .hero-box {
-        background: linear-gradient(135deg, #0d6efd 0%, #0a2a66 100%);
+        background: linear-gradient(135deg, #0d6efd 0%, #0b2d6e 55%, #071936 100%);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .glass-panel {
+        background: rgba(10, 18, 34, 0.62);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        backdrop-filter: blur(8px);
     }
     .hover-card {
-        transition: transform 0.2s ease, border-color 0.2s ease;
+        transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+        border-color: rgba(255, 255, 255, 0.12) !important;
     }
     .hover-card:hover {
         transform: translateY(-4px);
-        border-color: #0d6efd !important;
+        box-shadow: 0 0.75rem 1.75rem rgba(0, 0, 0, 0.4);
+    }
+    .hover-card-admin:hover { border-color: rgba(13, 110, 253, 0.75) !important; }
+    .hover-card-teacher:hover { border-color: rgba(25, 135, 84, 0.75) !important; }
+    .hover-card-student:hover { border-color: rgba(255, 193, 7, 0.75) !important; }
+    .step-badge {
+        width: 36px;
+        height: 36px;
+        font-weight: 700;
     }
 </style>
 
@@ -22,65 +37,83 @@
     <div class="row align-items-center g-4">
         <div class="col-lg-7">
             <span class="badge bg-light text-primary mb-3 px-3 py-2 rounded-pill fw-semibold">
-                <i class="bi bi-mortarboard-fill me-1"></i> Smart Campus Platform
+                <i class="bi bi-mortarboard-fill me-1"></i> Multi-Institution Smart Campus
             </span>
-            <h1 class="display-5 fw-bold mb-3">Education Management System</h1>
+            <h1 class="display-5 fw-bold mb-3 lh-sm">Education Management System</h1>
             <p class="lead text-white-75 mb-4">
-                One simple, secure portal to manage students, teachers, daily attendance, exam results, and fee records in real time.
+                One secure portal for Schools &amp; Colleges to manage students, teachers, daily attendance, exam results, and fee records in real time.
             </p>
             <div class="d-flex flex-wrap gap-2">
                 {% if user.is_authenticated %}
-                    {% if user.is_superuser or user.role == 'admin' %}
-                        <a href="{% url 'admin_dashboard' %}" class="btn btn-light btn-lg text-primary fw-semibold px-4">
-                            <i class="bi bi-speedometer2 me-1"></i> Go to Admin Dashboard
+                    {% if user.is_superuser or user.role == 'admin' or user.role == 'superadmin' %}
+                        <a href="{% url 'admin_dashboard' %}" class="btn btn-light btn-lg text-primary fw-semibold px-4 rounded-3">
+                            <i class="bi bi-speedometer2 me-1"></i> Admin Dashboard
                         </a>
                     {% elif user.role == 'teacher' %}
-                        <a href="{% url 'teacher_dashboard' %}" class="btn btn-light btn-lg text-primary fw-semibold px-4">
-                            <i class="bi bi-speedometer2 me-1"></i> Go to Teacher Dashboard
+                        <a href="{% url 'teacher_dashboard' %}" class="btn btn-light btn-lg text-primary fw-semibold px-4 rounded-3">
+                            <i class="bi bi-speedometer2 me-1"></i> Teacher Dashboard
                         </a>
                     {% elif user.role == 'student' %}
-                        <a href="{% url 'student_dashboard' %}" class="btn btn-light btn-lg text-primary fw-semibold px-4">
-                            <i class="bi bi-speedometer2 me-1"></i> Go to Student Dashboard
+                        <a href="{% url 'student_dashboard' %}" class="btn btn-light btn-lg text-primary fw-semibold px-4 rounded-3">
+                            <i class="bi bi-speedometer2 me-1"></i> Student Dashboard
                         </a>
                     {% endif %}
                 {% else %}
-                    <a href="{% url 'login' %}" class="btn btn-light btn-lg text-primary fw-semibold px-4">
-                        <i class="bi bi-box-arrow-in-right me-1"></i> Sign In to Portal
+                    <a href="{% url 'login' %}" class="btn btn-light btn-lg text-primary fw-semibold px-4 rounded-3">
+                        <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
                     </a>
-                    <a href="{% url 'register_institution' %}" class="btn btn-warning btn-lg text-dark fw-semibold px-4">
+                    <a href="{% url 'register_institution' %}" class="btn btn-warning btn-lg text-dark fw-semibold px-4 rounded-3">
                         <i class="bi bi-building-add me-1"></i> Create Admin Account
                     </a>
                 {% endif %}
-                <a href="#roles" class="btn btn-outline-light btn-lg px-4">
+                <a href="#roles" class="btn btn-outline-light btn-lg px-4 rounded-3">
                     Explore Portals
                 </a>
             </div>
         </div>
 
-        <!-- Right Quick Overview Box -->
+        <!-- Right Quick Overview Glass Box -->
         <div class="col-lg-5 d-none d-lg-block">
-            <div class="bg-dark bg-opacity-50 border border-light border-opacity-25 rounded-4 p-4">
-                <h6 class="text-info text-uppercase small fw-bold mb-3">Inside EMS Portal</h6>
+            <div class="glass-panel rounded-4 p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="text-info text-uppercase small fw-bold mb-0">Inside EMS Portal</h6>
+                    <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50">Live</span>
+                </div>
                 <div class="d-grid gap-3">
                     <div class="d-flex align-items-center gap-3">
-                        <div class="bg-primary rounded-3 p-2"><i class="bi bi-calendar-check fs-5"></i></div>
+                        <div class="bg-primary rounded-3 p-2 d-flex align-items-center justify-content-center" style="width: 42px; height: 42px;">
+                            <i class="bi bi-building-lock fs-5"></i>
+                        </div>
+                        <div>
+                            <div class="fw-semibold small">Institution-Scoped Data</div>
+                            <div class="text-white-50" style="font-size: 0.78rem;">Separate workspace for each School &amp; College</div>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="bg-info text-dark rounded-3 p-2 d-flex align-items-center justify-content-center" style="width: 42px; height: 42px;">
+                            <i class="bi bi-calendar-check fs-5"></i>
+                        </div>
                         <div>
                             <div class="fw-semibold small">Daily Attendance</div>
-                            <div class="text-white-50" style="font-size: 0.78rem;">Mark Present/Absent in seconds</div>
+                            <div class="text-white-50" style="font-size: 0.78rem;">Mark Present / Absent in seconds</div>
                         </div>
                     </div>
                     <div class="d-flex align-items-center gap-3">
-                        <div class="bg-success rounded-3 p-2"><i class="bi bi-journal-text fs-5"></i></div>
+                        <div class="bg-success rounded-3 p-2 d-flex align-items-center justify-content-center" style="width: 42px; height: 42px;">
+                            <i class="bi bi-journal-text fs-5"></i>
+                        </div>
                         <div>
-                            <div class="fw-semibold small">Exams & Results</div>
-                            <div class="text-white-50" style="font-size: 0.78rem;">Automatic grading & marksheets</div>
+                            <div class="fw-semibold small">Exams &amp; Marksheets</div>
+                            <div class="text-white-50" style="font-size: 0.78rem;">Grades, percentages &amp; print-ready reports</div>
                         </div>
                     </div>
                     <div class="d-flex align-items-center gap-3">
-                        <div class="bg-warning text-dark rounded-3 p-2"><i class="bi bi-wallet2 fs-5"></i></div>
+                        <div class="bg-warning text-dark rounded-3 p-2 d-flex align-items-center justify-content-center" style="width: 42px; height: 42px;">
+                            <i class="bi bi-wallet2 fs-5"></i>
+                        </div>
                         <div>
                             <div class="fw-semibold small">Fees Tracking</div>
-                            <div class="text-white-50" style="font-size: 0.78rem;">Live Paid & Pending fee status</div>
+                            <div class="text-white-50" style="font-size: 0.78rem;">Live Paid &amp; Pending fee status</div>
                         </div>
                     </div>
                 </div>
@@ -89,26 +122,72 @@
     </div>
 </div>
 
-<!-- 2. Role-Based Portals -->
+<!-- 2. Core Highlights Strip -->
+<div class="row g-3 mb-5">
+    <div class="col-6 col-lg-3">
+        <div class="card border-primary bg-dark h-100 rounded-4">
+            <div class="card-body py-3 px-3">
+                <i class="bi bi-shield-check text-primary fs-4 mb-1 d-block"></i>
+                <h6 class="text-white fw-bold mb-0">Role Security</h6>
+                <small class="text-secondary">Admin, Teacher &amp; Student</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-success bg-dark h-100 rounded-4">
+            <div class="card-body py-3 px-3">
+                <i class="bi bi-journal-bookmark text-success fs-4 mb-1 d-block"></i>
+                <h6 class="text-white fw-bold mb-0">Courses &amp; Subjects</h6>
+                <small class="text-secondary">Easy class &amp; teacher mapping</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-warning bg-dark h-100 rounded-4">
+            <div class="card-body py-3 px-3">
+                <i class="bi bi-award text-warning fs-4 mb-1 d-block"></i>
+                <h6 class="text-white fw-bold mb-0">Exam Results</h6>
+                <small class="text-secondary">Printable marksheet ledger</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-info bg-dark h-100 rounded-4">
+            <div class="card-body py-3 px-3">
+                <i class="bi bi-cash-coin text-info fs-4 mb-1 d-block"></i>
+                <h6 class="text-white fw-bold mb-0">Fee Overview</h6>
+                <small class="text-secondary">Real-time pending dues</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 3. Role-Based Portals -->
 <div id="roles" class="mb-5">
     <div class="text-center mb-4">
         <h2 class="fw-bold text-white mb-1">Role-Based Portals</h2>
-        <p class="text-secondary small mb-0">Every user gets a dedicated dashboard tailored to their role.</p>
+        <p class="text-secondary small mb-0">Every user gets a dedicated dashboard tailored to their responsibilities.</p>
     </div>
 
-    <div class="row g-3 justify-content-center">
+    <div class="row g-4 justify-content-center">
         <!-- Admin -->
         <div class="col-md-4 col-12">
-            <div class="card border-secondary bg-dark h-100 hover-card rounded-4">
+            <div class="card bg-dark h-100 hover-card hover-card-admin rounded-4 overflow-hidden">
+                <div class="bg-primary" style="height: 4px;"></div>
                 <div class="card-body text-center p-4 d-flex flex-column justify-content-between">
                     <div>
-                        <div class="text-primary mb-2"><i class="bi bi-person-gear display-6"></i></div>
+                        <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+                             style="width: 64px; height: 64px;">
+                            <i class="bi bi-person-gear fs-2"></i>
+                        </div>
                         <h5 class="fw-bold text-white">Admin</h5>
-                        <p class="small text-secondary mb-3">Register your School/College and manage users, classes, courses & fees.</p>
+                        <p class="small text-secondary mb-4">
+                            Register your School or College and manage members, courses, subjects, exams, and fees.
+                        </p>
                     </div>
                     <div class="d-grid gap-2">
-                        <a href="{% url 'login' %}" class="btn btn-outline-primary btn-sm w-100">Admin Login</a>
-                        <a href="{% url 'register_institution' %}" class="btn btn-primary btn-sm w-100 fw-semibold">
+                        <a href="{% url 'login' %}" class="btn btn-outline-primary btn-sm w-100 rounded-3">Admin Login</a>
+                        <a href="{% url 'register_institution' %}" class="btn btn-primary btn-sm w-100 fw-semibold rounded-3">
                             <i class="bi bi-building-add me-1"></i> Create Admin Account
                         </a>
                     </div>
@@ -118,36 +197,70 @@
 
         <!-- Teacher -->
         <div class="col-md-4 col-12">
-            <div class="card border-secondary bg-dark h-100 hover-card rounded-4">
+            <div class="card bg-dark h-100 hover-card hover-card-teacher rounded-4 overflow-hidden">
+                <div class="bg-success" style="height: 4px;"></div>
                 <div class="card-body text-center p-4 d-flex flex-column justify-content-between">
                     <div>
-                        <div class="text-success mb-2"><i class="bi bi-person-workspace display-6"></i></div>
+                        <div class="bg-success bg-opacity-10 text-success rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+                             style="width: 64px; height: 64px;">
+                            <i class="bi bi-person-workspace fs-2"></i>
+                        </div>
                         <h5 class="fw-bold text-white">Teacher</h5>
-                        <p class="small text-secondary mb-3">Take daily attendance, manage subjects & enter exam marks.</p>
+                        <p class="small text-secondary mb-4">
+                            Take daily attendance, track assigned subjects, and view student performance effortlessly.
+                        </p>
                     </div>
-                    <a href="{% url 'login' %}" class="btn btn-outline-success btn-sm w-100">Teacher Login</a>
+                    <a href="{% url 'login' %}" class="btn btn-outline-success btn-sm w-100 rounded-3">Teacher Login</a>
                 </div>
             </div>
         </div>
 
         <!-- Student -->
         <div class="col-md-4 col-12">
-            <div class="card border-secondary bg-dark h-100 hover-card rounded-4">
+            <div class="card bg-dark h-100 hover-card hover-card-student rounded-4 overflow-hidden">
+                <div class="bg-warning" style="height: 4px;"></div>
                 <div class="card-body text-center p-4 d-flex flex-column justify-content-between">
                     <div>
-                        <div class="text-warning mb-2"><i class="bi bi-backpack display-6"></i></div>
+                        <div class="bg-warning bg-opacity-10 text-warning rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+                             style="width: 64px; height: 64px;">
+                            <i class="bi bi-backpack fs-2"></i>
+                        </div>
                         <h5 class="fw-bold text-white">Student</h5>
-                        <p class="small text-secondary mb-3">Check attendance records, courses, marks & report cards.</p>
+                        <p class="small text-secondary mb-4">
+                            Check attendance history, enrolled courses, exam marks, grades, and fee payment status.
+                        </p>
                     </div>
-                    <a href="{% url 'login' %}" class="btn btn-outline-warning btn-sm w-100">Student Login</a>
+                    <a href="{% url 'login' %}" class="btn btn-outline-warning btn-sm w-100 rounded-3">Student Login</a>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-<!-- 3. Footer -->
-<footer class="border-top border-secondary pt-3 mt-5 text-center text-secondary small">
+<!-- 4. How It Works -->
+<div class="card border-secondary bg-dark rounded-4 p-4 mb-5">
+    <h5 class="fw-bold text-white text-center mb-4">Get Started in 3 Simple Steps</h5>
+    <div class="row g-4 text-center">
+        <div class="col-md-4">
+            <div class="step-badge bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-2">1</div>
+            <h6 class="text-white fw-semibold mb-1">Register Institution</h6>
+            <p class="small text-secondary mb-0">Create your School or College Admin account in under a minute.</p>
+        </div>
+        <div class="col-md-4">
+            <div class="step-badge bg-success text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-2">2</div>
+            <h6 class="text-white fw-semibold mb-1">Add Classes &amp; Members</h6>
+            <p class="small text-secondary mb-0">Set up courses, subjects, teachers, and student accounts.</p>
+        </div>
+        <div class="col-md-4">
+            <div class="step-badge bg-warning text-dark rounded-circle d-inline-flex align-items-center justify-content-center mb-2">3</div>
+            <h6 class="text-white fw-semibold mb-1">Manage Daily Operations</h6>
+            <p class="small text-secondary mb-0">Track attendance, exam marks, and pending fees from one dashboard.</p>
+        </div>
+    </div>
+</div>
+
+<!-- 5. Footer -->
+<footer class="border-top border-secondary pt-3 mt-4 text-center text-secondary small">
     <p class="mb-0">&copy; 2026 EMS Portal &mdash; Education Management System</p>
 </footer>
 {% endblock %}

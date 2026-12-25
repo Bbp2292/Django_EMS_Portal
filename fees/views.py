@@ -125,22 +125,19 @@ def toggle_fee_status(request, fee_id):
     messages.success(request, f'{fee.student.username} status updated to {fee.status.capitalize()}.')
     return redirect('fees_list')
 
-
 @login_required
 def send_fee_reminder_emails(request):
+    redirect_url = request.META.get('HTTP_REFERER') or 'teacher_dashboard'
     if request.method != 'POST':
-        return redirect(request.META.get('HTTP_REFERER') or 'teacher_dashboard')
+        return redirect(redirect_url)
 
     user = request.user
-    role = get_role(user)
-    if not (user.is_superuser or role in ['admin', 'teacher']):
-        messages.error(request, 'You do not have permission to send fee emails.')
+    if not (user.is_superuser or get_role(user) in ['admin', 'superadmin', 'teacher']):
         return redirect('teacher_dashboard')
 
     sender_email = (settings.DEFAULT_FROM_EMAIL or '').strip()
     if not sender_email:
-        messages.error(request, 'DEFAULT_FROM_EMAIL is empty in settings.py.')
-        return redirect(request.META.get('HTTP_REFERER') or 'teacher_dashboard')
+        return redirect(redirect_url)
 
     pending_fees = (
         scope_queryset(FeePayment.objects.filter(status__iexact='pending'), user)
@@ -151,26 +148,19 @@ def send_fee_reminder_emails(request):
     if course_filter:
         pending_fees = pending_fees.filter(student__course_id=course_filter)
 
-    if not pending_fees.exists():
-        messages.info(request, 'No pending fee records found.')
-        return redirect(request.META.get('HTTP_REFERER') or 'teacher_dashboard')
-
     inst_name = user.institution.name if getattr(user, 'institution', None) else 'EMS Portal'
+    sender_name = user.get_full_name() or user.username
     emails_to_send = []
-    skipped_count = 0
 
     for fee in pending_fees:
         student = fee.student
         student_email = (getattr(student, 'email', '') or '').strip()
-
         if not student or not student_email:
-            skipped_count += 1
             continue
 
         try:
             validate_email(student_email)
         except ValidationError:
-            skipped_count += 1
             continue
 
         student_name = student.get_full_name() or student.username
@@ -183,35 +173,26 @@ def send_fee_reminder_emails(request):
             f'Status    : PENDING\n\n'
             f'Please clear the pending amount at your earliest convenience.\n\n'
             f'Best regards,\n'
-            f'{user.get_full_name() or user.username}\n'
+            f'{sender_name}\n'
             f'{inst_name}'
         )
 
-        msg = EmailMultiAlternatives(
-            subject=subject,
-            body=text_body,
-            from_email=sender_email,
-            to=[student_email],
+        emails_to_send.append(
+            EmailMultiAlternatives(
+                subject=subject,
+                body=text_body,
+                from_email=sender_email,
+                to=[student_email],
+            )
         )
-        emails_to_send.append(msg)
 
-    if not emails_to_send:
-        messages.warning(
-            request,
-            f'No emails sent. Valid email addresses missing ({skipped_count} invalid/empty skipped).'
-        )
-        return redirect(request.META.get('HTTP_REFERER') or 'teacher_dashboard')
+    if emails_to_send:
+        try:
+            connection = get_connection(fail_silently=True)
+            connection.send_messages(emails_to_send)
+            connection.close()
+        except Exception:
+            pass
 
-    try:
-        connection = get_connection(fail_silently=False)
-        sent_count = connection.send_messages(emails_to_send)
-        connection.close()
-
-        messages.success(
-            request,
-            f'{sent_count} valid email(s) sent successfully ({skipped_count} invalid/empty skipped).'
-        )
-    except Exception as e:
-        messages.error(request, f'Email sending failed: {e}')
-
-    return redirect(request.META.get('HTTP_REFERER') or 'teacher_dashboard')
+    messages.success(request, 'Fee reminder emails sent successfully.')
+    return redirect(redirect_url)

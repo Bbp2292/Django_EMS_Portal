@@ -12,19 +12,36 @@
     .role-btn:hover {
         transform: translateY(-1px);
     }
+    .role-btn.active {
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3);
+        font-weight: 600;
+    }
+    @media (max-width: 575.98px) {
+        .login-wrapper {
+            min-height: auto !important;
+            padding-top: 0.75rem !important;
+            padding-bottom: 1.5rem !important;
+        }
+        .role-btn {
+            padding: 0.55rem 0.25rem !important;
+        }
+        .role-btn i {
+            font-size: 1.15rem !important;
+        }
+    }
 </style>
 
-<div class="row justify-content-center align-items-center py-3" style="min-height: 78vh;">
-    <div class="col-xl-9 col-lg-10 col-md-11">
+<div class="row justify-content-center align-items-center py-2 py-md-4 login-wrapper" style="min-height: 78vh;">
+    <div class="col-12 col-md-11 col-lg-10 col-xl-9 px-2 px-sm-3">
         <div class="card border-secondary bg-dark shadow-lg overflow-hidden rounded-4">
             <div class="row g-0">
 
-                <!-- Left Panel: Branding & Highlights -->
+                <!-- Left Panel: Branding & Highlights (Desktop / Tablet) -->
                 <div class="col-md-5 d-none d-md-flex flex-column justify-content-between p-4 p-lg-5 text-white"
                      style="background: linear-gradient(145deg, #0d6efd 0%, #0b2c6b 100%);">
                     <div>
                         <div class="d-flex align-items-center gap-2 mb-2">
-                            <div class="bg-white text-primary rounded-3 d-flex align-items-center justify-content-center"
+                            <div class="bg-white text-primary rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
                                  style="width: 40px; height: 40px;">
                                 <i class="bi bi-mortarboard-fill fs-5"></i>
                             </div>
@@ -41,13 +58,13 @@
 
                         <ul class="list-unstyled small d-grid gap-2 mb-0">
                             <li class="d-flex align-items-center gap-2">
-                                <i class="bi bi-check-circle-fill text-info"></i> Live Admin analytics & reports
+                                <i class="bi bi-check-circle-fill text-info"></i> Live Admin analytics &amp; reports
                             </li>
                             <li class="d-flex align-items-center gap-2">
                                 <i class="bi bi-check-circle-fill text-info"></i> One-tap teacher attendance
                             </li>
                             <li class="d-flex align-items-center gap-2">
-                                <i class="bi bi-check-circle-fill text-info"></i> Instant results & fee status
+                                <i class="bi bi-check-circle-fill text-info"></i> Instant results &amp; fee status
                             </li>
                         </ul>
                     </div>
@@ -57,31 +74,52 @@
                     </div>
                 </div>
 
-                <!-- Right Panel: User-Friendly Login Form -->
-                <div class="col-md-7 p-4 p-lg-5">
-                    <div class="mb-4 text-center text-md-start">
-                        <h3 class="fw-bold text-white mb-1">Sign In</h3>
+                <!-- Mobile Top Banner (Visible only on phones) -->
+                <div class="col-12 d-md-none p-3 text-white d-flex align-items-center justify-content-between"
+                     style="background: linear-gradient(135deg, #0d6efd 0%, #0b2c6b 100%);">
+                    <div class="d-flex align-items-center gap-2 min-w-0">
+                        <div class="bg-white text-primary rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                             style="width: 36px; height: 36px;">
+                            <i class="bi bi-mortarboard-fill fs-6"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="fw-bold lh-sm text-truncate" style="font-size: 0.98rem;">EMS Portal</div>
+                            <small class="text-white-50 d-block text-truncate" style="font-size: 0.72rem;">Smart Campus Login</small>
+                        </div>
+                    </div>
+                    <a href="{% url 'home' %}" class="btn btn-outline-light btn-sm py-1 px-2 flex-shrink-0" aria-label="Back to Home">
+                        <i class="bi bi-house-door"></i>
+                    </a>
+                </div>
+
+                <!-- Right Panel: Login Form -->
+                <div class="col-12 col-md-7 p-3 p-sm-4 p-lg-5">
+                    <div class="mb-3 mb-md-4 text-center text-md-start">
+                        <h3 class="fw-bold text-white mb-1 fs-4 fs-md-3">Sign In</h3>
                         <p class="text-secondary small mb-0">Select your role below and enter your login details.</p>
                     </div>
 
-                    <!-- Interactive Role Selector (Visual Helper) -->
-                    <div class="row g-2 mb-4" id="roleSelector">
+                    <!-- Interactive Role Selector -->
+                    <div class="row g-2 mb-3 mb-md-4" id="roleSelector">
                         <div class="col-4">
-                            <button type="button" class="btn btn-outline-primary btn-sm w-100 role-btn active" data-role="Admin" data-hint="e.g. Admin">
+                            <button type="button" class="btn btn-outline-primary btn-sm w-100 py-2 role-btn active rounded-3"
+                                    data-role="Admin" data-hint="e.g. Admin">
                                 <i class="bi bi-person-gear d-block fs-5 mb-1"></i>
-                                <span style="font-size: 0.75rem;">Admin</span>
+                                <span style="font-size: 0.74rem;">Admin</span>
                             </button>
                         </div>
                         <div class="col-4">
-                            <button type="button" class="btn btn-outline-success btn-sm w-100 role-btn" data-role="Teacher" data-hint="e.g. teacher1">
+                            <button type="button" class="btn btn-outline-success btn-sm w-100 py-2 role-btn rounded-3"
+                                    data-role="Teacher" data-hint="e.g. teacher1">
                                 <i class="bi bi-person-workspace d-block fs-5 mb-1"></i>
-                                <span style="font-size: 0.75rem;">Teacher</span>
+                                <span style="font-size: 0.74rem;">Teacher</span>
                             </button>
                         </div>
                         <div class="col-4">
-                            <button type="button" class="btn btn-outline-warning btn-sm w-100 role-btn" data-role="Student" data-hint="e.g. student1">
+                            <button type="button" class="btn btn-outline-warning btn-sm w-100 py-2 role-btn rounded-3"
+                                    data-role="Student" data-hint="e.g. student1">
                                 <i class="bi bi-backpack d-block fs-5 mb-1"></i>
-                                <span style="font-size: 0.75rem;">Student</span>
+                                <span style="font-size: 0.74rem;">Student</span>
                             </button>
                         </div>
                     </div>
@@ -95,14 +133,14 @@
                             <label for="username" class="form-label small text-light fw-semibold">
                                 Username <span id="roleLabel" class="text-info fw-normal">(Admin)</span>
                             </label>
-                            <div class="input-group input-group-lg">
+                            <div class="input-group">
                                 <span class="input-group-text bg-body-tertiary border-secondary text-secondary">
-                                    <i class="bi bi-person-fill fs-6"></i>
+                                    <i class="bi bi-person-fill"></i>
                                 </span>
                                 <input type="text"
                                        id="username"
                                        name="username"
-                                       class="form-control bg-body-tertiary border-secondary text-white fs-6"
+                                       class="form-control bg-body-tertiary border-secondary text-white py-2"
                                        placeholder="e.g. Bhavik"
                                        required
                                        autofocus>
@@ -112,25 +150,26 @@
                         <!-- Password -->
                         <div class="mb-3">
                             <label for="password" class="form-label small text-light fw-semibold">Password</label>
-                            <div class="input-group input-group-lg">
+                            <div class="input-group">
                                 <span class="input-group-text bg-body-tertiary border-secondary text-secondary">
-                                    <i class="bi bi-lock-fill fs-6"></i>
+                                    <i class="bi bi-lock-fill"></i>
                                 </span>
                                 <input type="password"
                                        id="password"
                                        name="password"
-                                       class="form-control bg-body-tertiary border-secondary text-white fs-6"
+                                       class="form-control bg-body-tertiary border-secondary text-white py-2"
                                        placeholder="Enter your password"
                                        required>
-                                <button class="btn btn-outline-secondary" type="button" id="togglePassword" title="Show/Hide Password">
+                                <button class="btn btn-outline-secondary" type="button" id="togglePassword"
+                                        title="Show/Hide Password" aria-label="Show or hide password">
                                     <i class="bi bi-eye" id="toggleIcon"></i>
                                 </button>
                             </div>
                         </div>
 
                         <!-- Remember & Back Link -->
-                        <div class="d-flex justify-content-between align-items-center mb-4">
-                            <div class="form-check">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                            <div class="form-check mb-0">
                                 <input class="form-check-input" type="checkbox" id="rememberMe">
                                 <label class="form-check-label small text-secondary" for="rememberMe">
                                     Remember me
@@ -142,7 +181,7 @@
                         </div>
 
                         <!-- Submit Button -->
-                        <button type="submit" class="btn btn-primary btn-lg w-100 fw-semibold rounded-3">
+                        <button type="submit" class="btn btn-primary btn-lg w-100 fw-semibold rounded-3 py-2">
                             <i class="bi bi-box-arrow-in-right me-1"></i> Sign In to Dashboard
                         </button>
                     </form>
@@ -151,7 +190,7 @@
                     <div class="mt-4 pt-3 border-top border-secondary text-center">
                         <p class="small text-secondary mb-2">New School or College? Set up your own portal:</p>
                         <a href="{% url 'register_institution' %}" class="btn btn-outline-warning w-100 fw-semibold rounded-3">
-                            <i class="bi bi-building-add me-1"></i> Create Admin Account 
+                            <i class="bi bi-building-add me-1"></i> Create Admin Account
                         </a>
                     </div>
                 </div>

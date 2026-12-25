@@ -1,5 +1,5 @@
 {% extends 'accounts/base.html' %}
-{% block title %}Attendance Logs & Analytics | EMS Portal{% endblock %}
+{% block title %}Attendance Logs &amp; Analytics | EMS Portal{% endblock %}
 
 {% block content %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -21,6 +21,7 @@
         border: 1px solid #28303d;
         border-radius: 14px;
         transition: transform 0.18s ease, border-color 0.18s ease;
+        height: 100%;
     }
     .stat-card:hover {
         transform: translateY(-2px);
@@ -35,15 +36,26 @@
     .ems-input:focus {
         border-color: #20c997 !important;
     }
+    .h-scroll-row {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+    .h-scroll-row::-webkit-scrollbar {
+        display: none;
+    }
     .range-btn {
         border-radius: 999px;
-        padding: 7px 16px;
-        font-size: 0.85rem;
+        padding: 7px 15px;
+        font-size: 0.82rem;
         font-weight: 600;
         text-decoration: none;
         border: 1px solid #2f3846;
         background: #1a2029;
         color: #c9d1d9;
+        white-space: nowrap;
         transition: all 0.15s ease;
     }
     .range-btn:hover {
@@ -58,7 +70,7 @@
     }
     .chart-box {
         position: relative;
-        height: 250px;
+        height: 240px;
         width: 100%;
     }
     .class-header {
@@ -66,15 +78,15 @@
         border-bottom: 1px solid #262d38;
     }
     .avatar-dot {
-        width: 32px;
-        height: 32px;
+        width: 34px;
+        height: 34px;
         border-radius: 50%;
         background: linear-gradient(135deg, #20c997, #0dcaf0);
         display: inline-flex;
         align-items: center;
         justify-content: center;
         font-weight: 700;
-        font-size: 0.8rem;
+        font-size: 0.82rem;
         color: #0b1117;
         text-transform: uppercase;
         flex-shrink: 0;
@@ -84,6 +96,7 @@
         background: #1a2029;
         border: 1px solid #2f3846;
         border-radius: 10px;
+        white-space: nowrap;
     }
     #classTabs .nav-link:hover {
         border-color: #20c997;
@@ -94,35 +107,51 @@
         border-color: #20c997;
         color: #0b1117;
     }
+    .mobile-log-card {
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
+    }
+    @media (max-width: 575.98px) {
+        .chart-box {
+            height: 215px;
+        }
+        .hero-btns {
+            width: 100%;
+        }
+        .hero-btns .btn {
+            flex: 1;
+        }
+    }
 </style>
 
 <!-- 1. Hero Header -->
-<div class="att-hero p-4 mb-4 shadow-sm">
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+<div class="att-hero p-3 p-sm-4 mb-3 mb-md-4 shadow-sm">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
         <div>
             <span class="badge bg-success-subtle text-success border border-success rounded-pill px-3 py-1 mb-2">
                 <i class="bi bi-activity me-1"></i>{{ range_label }}
             </span>
-            <h3 class="fw-bold text-white mb-1">Attendance Logs & Analytics</h3>
+            <h3 class="fw-bold text-white mb-1 fs-4 fs-md-3">Attendance Logs &amp; Analytics</h3>
             <p class="text-secondary small mb-0">
-                Real-time breakdown across All Classes, Subjects & Lectures (1–4)
+                Real-time breakdown across All Classes, Subjects &amp; Lectures (1–4)
             </p>
         </div>
 
-        <div class="d-flex gap-2 flex-wrap">
+        <div class="d-flex gap-2 hero-btns flex-shrink-0">
             <a href="?export=csv&range={{ range_filter }}&course={{ selected_course }}&subject={{ selected_subject }}&lecture={{ selected_lecture }}&status={{ status_filter }}&date={{ date_filter }}&q={{ search_query }}"
-               class="btn btn-success btn-sm px-3 fw-semibold">
+               class="btn btn-success btn-sm px-3 fw-semibold text-nowrap">
                 <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV
             </a>
             <a href="{% if user.role == 'student' %}{% url 'student_dashboard' %}{% else %}{% url 'teacher_dashboard' %}{% endif %}"
-               class="btn btn-outline-light btn-sm px-3">
-                <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+               class="btn btn-outline-light btn-sm px-3 text-nowrap">
+                <i class="bi bi-arrow-left me-1"></i>Dashboard
             </a>
         </div>
     </div>
 
-    <!-- Quick Time Range Pills -->
-    <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top border-secondary border-opacity-25">
+    <!-- Quick Time Range Pills (Horizontally scrollable on mobile) -->
+    <div class="h-scroll-row gap-2 mt-3 pt-3 border-top border-secondary border-opacity-25">
         <a href="?range=1d&course={{ selected_course }}&subject={{ selected_subject }}&lecture={{ selected_lecture }}&status={{ status_filter }}&q={{ search_query }}"
            class="range-btn {% if not date_filter and range_filter == '1d' %}active{% endif %}">
             <i class="bi bi-calendar-day me-1"></i>1 Day (Today)
@@ -143,16 +172,16 @@
 </div>
 
 <!-- 2. Filter Bar -->
-<div class="ems-card p-3 mb-4 shadow-sm">
+<div class="ems-card p-3 mb-3 mb-md-4 shadow-sm">
     <form method="GET" class="row g-2 align-items-end">
         <input type="hidden" name="range" value="{{ range_filter }}">
 
-        <div class="col-12 col-md-2">
+        <div class="col-12 col-sm-6 col-lg-2">
             <label class="form-label small text-secondary mb-1">Search</label>
             <input type="text" name="q" value="{{ search_query }}" class="form-control form-control-sm ems-input" placeholder="Student / Subject">
         </div>
 
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-sm-6 col-lg-2">
             <label class="form-label small text-secondary mb-1">Class</label>
             <select name="course" class="form-select form-select-sm ems-input">
                 <option value="">All Classes</option>
@@ -162,7 +191,7 @@
             </select>
         </div>
 
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-sm-6 col-lg-2">
             <label class="form-label small text-secondary mb-1">Subject</label>
             <select name="subject" class="form-select form-select-sm ems-input">
                 <option value="">All Subjects</option>
@@ -172,7 +201,7 @@
             </select>
         </div>
 
-        <div class="col-6 col-md-1">
+        <div class="col-6 col-sm-3 col-lg-1">
             <label class="form-label small text-secondary mb-1">Lecture</label>
             <select name="lecture" class="form-select form-select-sm ems-input">
                 <option value="">All</option>
@@ -183,42 +212,41 @@
             </select>
         </div>
 
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-sm-3 col-lg-2">
             <label class="form-label small text-secondary mb-1">Status</label>
             <select name="status" class="form-select form-select-sm ems-input">
                 <option value="">All</option>
                 <option value="present" {% if status_filter == 'present' %}selected{% endif %}>Present</option>
                 <option value="absent" {% if status_filter == 'absent' %}selected{% endif %}>Absent</option>
-                {% comment %} <option value="late" {% if status_filter == 'late' %}selected{% endif %}>Late</option> {% endcomment %}
             </select>
         </div>
 
-        <div class="col-8 col-md-2">
+        <div class="col-8 col-sm-6 col-lg-2">
             <label class="form-label small text-secondary mb-1">Exact Date</label>
             <input type="date" name="date" value="{{ date_filter }}" class="form-control form-control-sm ems-input">
         </div>
 
-        <div class="col-4 col-md-1 d-flex gap-1">
-            <button type="submit" class="btn btn-success btn-sm flex-grow-1 fw-semibold" title="Apply Filter">
+        <div class="col-4 col-sm-6 col-lg-1 d-flex gap-1">
+            <button type="submit" class="btn btn-success btn-sm flex-grow-1 fw-semibold" title="Apply Filter" aria-label="Apply Filter">
                 <i class="bi bi-funnel-fill"></i>
             </button>
-            <a href="{% url 'attendance_list' %}" class="btn btn-outline-secondary btn-sm" title="Reset">
+            <a href="{% url 'attendance_list' %}" class="btn btn-outline-secondary btn-sm" title="Reset" aria-label="Reset Filters">
                 <i class="bi bi-arrow-counterclockwise"></i>
             </a>
         </div>
     </form>
 </div>
 
-<!-- 3. Summary Stat Cards -->
-<div class="row g-3 mb-4">
+<!-- 3. Summary Stat Cards (2x2 on mobile, 4 in row on lg+) -->
+<div class="row g-2 g-sm-3 mb-3 mb-md-4">
     <div class="col-6 col-lg-3">
         <div class="stat-card p-3">
             <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <div class="small text-secondary mb-1">Total Records</div>
-                    <div class="fs-3 fw-bold text-white">{{ total_records }}</div>
+                <div class="min-w-0">
+                    <div class="small text-secondary mb-1 text-truncate">Total Records</div>
+                    <div class="fs-4 fs-sm-3 fw-bold text-white">{{ total_records }}</div>
                 </div>
-                <i class="bi bi-collection fs-2 text-secondary opacity-50"></i>
+                <i class="bi bi-collection fs-2 d-none d-sm-block text-secondary opacity-50"></i>
             </div>
         </div>
     </div>
@@ -226,11 +254,11 @@
     <div class="col-6 col-lg-3">
         <div class="stat-card p-3">
             <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <div class="small text-success mb-1">Present</div>
-                    <div class="fs-3 fw-bold text-success">{{ present_count }}</div>
+                <div class="min-w-0">
+                    <div class="small text-success mb-1 text-truncate">Present</div>
+                    <div class="fs-4 fs-sm-3 fw-bold text-success">{{ present_count }}</div>
                 </div>
-                <i class="bi bi-check-circle-fill fs-2 text-success opacity-75"></i>
+                <i class="bi bi-check-circle-fill fs-2 d-none d-sm-block text-success opacity-75"></i>
             </div>
         </div>
     </div>
@@ -238,11 +266,11 @@
     <div class="col-6 col-lg-3">
         <div class="stat-card p-3">
             <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <div class="small text-danger mb-1">Absent</div>
-                    <div class="fs-3 fw-bold text-danger">{{ absent_count }}</div>
+                <div class="min-w-0">
+                    <div class="small text-danger mb-1 text-truncate">Absent</div>
+                    <div class="fs-4 fs-sm-3 fw-bold text-danger">{{ absent_count }}</div>
                 </div>
-                <i class="bi bi-x-circle-fill fs-2 text-danger opacity-75"></i>
+                <i class="bi bi-x-circle-fill fs-2 d-none d-sm-block text-danger opacity-75"></i>
             </div>
         </div>
     </div>
@@ -250,19 +278,19 @@
     <div class="col-6 col-lg-3">
         <div class="stat-card p-3">
             <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <div class="small text-info mb-1">Attendance %</div>
-                    <div class="fs-3 fw-bold text-info">{{ overall_pct }}%</div>
+                <div class="min-w-0">
+                    <div class="small text-info mb-1 text-truncate">Attendance %</div>
+                    <div class="fs-4 fs-sm-3 fw-bold text-info">{{ overall_pct }}%</div>
                 </div>
-                <i class="bi bi-graph-up-arrow fs-2 text-info opacity-75"></i>
+                <i class="bi bi-graph-up-arrow fs-2 d-none d-sm-block text-info opacity-75"></i>
             </div>
         </div>
     </div>
 </div>
 
 <!-- 4. Three Charts Row -->
-<div class="row g-3 mb-4">
-    <div class="col-lg-4">
+<div class="row g-3 mb-3 mb-md-4">
+    <div class="col-12 col-lg-4">
         <div class="ems-card p-3 h-100 shadow-sm">
             <h6 class="fw-bold text-white mb-3 d-flex align-items-center">
                 <i class="bi bi-building text-primary me-2"></i>All Class Attendance
@@ -270,7 +298,7 @@
             <div class="chart-box"><canvas id="classChart"></canvas></div>
         </div>
     </div>
-    <div class="col-lg-4">
+    <div class="col-12 col-lg-4">
         <div class="ems-card p-3 h-100 shadow-sm">
             <h6 class="fw-bold text-white mb-3 d-flex align-items-center">
                 <i class="bi bi-book text-info me-2"></i>Subject-wise Attendance
@@ -278,7 +306,7 @@
             <div class="chart-box"><canvas id="subjectChart"></canvas></div>
         </div>
     </div>
-    <div class="col-lg-4">
+    <div class="col-12 col-lg-4">
         <div class="ems-card p-3 h-100 shadow-sm">
             <h6 class="fw-bold text-white mb-3 d-flex align-items-center">
                 <i class="bi bi-clock-history text-warning me-2"></i>Lecture-wise (1–4)
@@ -288,14 +316,14 @@
     </div>
 </div>
 
-<!-- 5. User-Friendly Class Tabs (Ek baar me sirf 1 Class dikhegi) -->
+<!-- 5. Class Tabs (Shows 1 Class at a time) -->
 {% if class_groups %}
 <div class="ems-card overflow-hidden shadow-sm mb-4">
     <!-- Tab Buttons Header -->
-    <div class="class-header p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <ul class="nav nav-pills gap-2" id="classTabs" role="tablist">
+    <div class="class-header p-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+        <ul class="nav nav-pills gap-2 h-scroll-row" id="classTabs" role="tablist">
             {% for group in class_groups %}
-            <li class="nav-item" role="presentation">
+            <li class="nav-item flex-shrink-0" role="presentation">
                 <button class="nav-link fw-semibold px-3 py-2 {% if forloop.first %}active{% endif %}"
                         id="tab-btn-{{ group.course.id }}"
                         data-bs-toggle="pill"
@@ -310,7 +338,7 @@
         </ul>
 
         <!-- Instant Search inside active class -->
-        <div class="input-group input-group-sm" style="max-width: 230px;">
+        <div class="input-group input-group-sm w-100" style="max-width: 240px;">
             <span class="input-group-text bg-dark border-secondary text-secondary"><i class="bi bi-search"></i></span>
             <input type="text" id="activeTabSearch" class="form-control ems-input"
                    placeholder="Search student/subject..." onkeyup="filterActiveTab()">
@@ -325,11 +353,11 @@
              role="tabpanel">
 
             <!-- Selected Class Mini Summary + Per-Class CSV Button -->
-            <div class="px-3 py-2 border-bottom border-secondary d-flex justify-content-between align-items-center flex-wrap gap-2" style="background: #151b23;">
-                <span class="fw-semibold text-white">
+            <div class="px-3 py-2 border-bottom border-secondary d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2" style="background: #151b23;">
+                <span class="fw-semibold text-white small">
                     Showing: <span class="text-info">{{ group.course.name }}</span>
                 </span>
-                <div class="d-flex align-items-center flex-wrap gap-2 small">
+                <div class="d-flex align-items-center flex-wrap gap-1 gap-sm-2 small">
                     <span class="badge bg-success-subtle text-success border border-success px-2 py-1">
                         <i class="bi bi-check-circle me-1"></i>Present: {{ group.present }}
                     </span>
@@ -341,13 +369,13 @@
                     </span>
                     <a href="?export=csv&range={{ range_filter }}&course={{ group.course.id }}&subject={{ selected_subject }}&lecture={{ selected_lecture }}&status={{ status_filter }}&date={{ date_filter }}&q={{ search_query }}"
                        class="btn btn-sm btn-outline-success py-1 px-2">
-                        <i class="bi bi-download me-1"></i>{{ group.course.name }} CSV
+                        <i class="bi bi-download me-1"></i>CSV
                     </a>
                 </div>
             </div>
 
-            <!-- Table -->
-            <div class="table-responsive">
+            <!-- Desktop Table -->
+            <div class="table-responsive d-none d-md-block">
                 <table class="table table-dark table-hover align-middle mb-0">
                     <thead style="background-color: #1c222b;">
                         <tr class="text-secondary small text-uppercase">
@@ -361,7 +389,7 @@
                     </thead>
                     <tbody>
                         {% for rec in group.records %}
-                        <tr>
+                        <tr class="log-item">
                             <td class="ps-4 text-secondary">{{ forloop.counter }}</td>
                             <td class="small text-light text-nowrap">{{ rec.date|date:"d M Y"|default:rec.date }}</td>
                             <td>
@@ -388,14 +416,43 @@
                     </tbody>
                 </table>
             </div>
+
+            <!-- Mobile Card List -->
+            <div class="d-md-none p-3 d-grid gap-2">
+                {% for rec in group.records %}
+                <div class="mobile-log-card p-3 d-flex justify-content-between align-items-center gap-2 log-item">
+                    <div class="d-flex align-items-center gap-2 min-w-0">
+                        <span class="avatar-dot">{{ rec.student.username|slice:":1" }}</span>
+                        <div class="min-w-0">
+                            <div class="fw-semibold text-white text-truncate">
+                                {{ rec.student.get_full_name|default:rec.student.username }}
+                            </div>
+                            <div class="small text-info text-truncate">{{ rec.subject.name }}</div>
+                            <div class="small text-secondary">
+                                {{ rec.date|date:"d M Y"|default:rec.date }} &bull; Lec {{ rec.lecture }}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex-shrink-0">
+                        {% if rec.status == 'present' %}
+                            <span class="badge rounded-pill bg-success-subtle text-success border border-success px-2 py-1">Present</span>
+                        {% elif rec.status == 'absent' %}
+                            <span class="badge rounded-pill bg-danger-subtle text-danger border border-danger px-2 py-1">Absent</span>
+                        {% else %}
+                            <span class="badge rounded-pill bg-warning-subtle text-warning border border-warning px-2 py-1">Late</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
         </div>
         {% endfor %}
     </div>
 </div>
 {% else %}
-<div class="ems-card p-5 text-center text-secondary">
+<div class="ems-card p-4 p-md-5 text-center text-secondary">
     <i class="bi bi-calendar2-x fs-1 d-block mb-2 opacity-50"></i>
-    Is time range aur filter ke liye koi attendance record nahi mila.
+    No attendance records found for the selected time range and filters.
 </div>
 {% endif %}
 
@@ -448,13 +505,13 @@
         options: chartOpts
     });
 
-    // Live Search inside currently active Class Tab
+    // Live Search inside currently active Class Tab (both desktop table & mobile cards)
     function filterActiveTab() {
-        const q = document.getElementById('activeTabSearch').value.toLowerCase();
+        const q = document.getElementById('activeTabSearch').value.toLowerCase().trim();
         const activePane = document.querySelector('#classTabsContent .tab-pane.active');
         if (!activePane) return;
-        activePane.querySelectorAll('tbody tr').forEach(tr => {
-            tr.style.display = tr.innerText.toLowerCase().includes(q) ? '' : 'none';
+        activePane.querySelectorAll('.log-item').forEach(el => {
+            el.style.display = el.textContent.toLowerCase().includes(q) ? '' : 'none';
         });
     }
 

@@ -1,19 +1,34 @@
 {% extends 'accounts/base.html' %}
-{% block title %}Exams &amp; Results | {{ request.user.institution.name|default:"EMS" }}{% endblock %}
+{% block title %}Class-Wise Results | {{ request.user.institution.name|default:"EMS Portal" }}{% endblock %}
 
 {% block content %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
 <style>
-    .exam-card {
-        transition: transform 0.2s ease, border-color 0.2s ease;
+    .class-block {
+        border-color: rgba(255, 255, 255, 0.12) !important;
     }
-    .exam-card:hover {
-        transform: translateY(-2px);
-        border-color: rgba(13, 202, 240, 0.65) !important;
+    .mobile-mark-card {
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 0.75rem;
+    }
+    .exam-pill {
+        white-space: normal;
+        text-align: left;
+        line-height: 1.35;
+    }
+    @media (max-width: 575.98px) {
+        .stat-label {
+            font-size: 0.68rem !important;
+            letter-spacing: 0.02em;
+        }
+        .stat-value {
+            font-size: 1.4rem !important;
+        }
     }
     @media print {
-        nav, .no-print, .btn, .modal, form, input, select {
+        nav, .no-print, .btn, form, input, select {
             display: none !important;
         }
         body, .card, .table, .table-dark {
@@ -30,248 +45,245 @@
 </style>
 
 <!-- Header -->
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-    <div>
+<div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-3 mb-md-4">
+    <div class="min-w-0">
         <div class="d-flex align-items-center gap-2 flex-wrap">
-            <h2 class="fw-bold text-white mb-0">Exams &amp; Results</h2>
+            <h2 class="fw-bold text-white mb-0 fs-4 fs-sm-3">Class &amp; Subject Wise Results</h2>
             {% if request.user.institution %}
                 <span class="badge bg-info text-dark">
                     {{ request.user.institution.get_institution_type_display }} &bull; {{ request.user.institution.code }}
                 </span>
             {% endif %}
         </div>
-        <p class="text-secondary small mb-0">Scheduled exams, student marksheets &amp; grade summaries</p>
+        <p class="text-secondary small mb-0">View class-wise exams and check student marks by subject</p>
     </div>
 
-    <div class="d-flex gap-2 flex-wrap no-print">
-        <button type="button" onclick="window.print()" class="btn btn-outline-light btn-sm">
+    <div class="d-flex gap-2 no-print flex-shrink-0">
+        <button type="button" onclick="window.print()" class="btn btn-outline-light btn-sm flex-fill flex-sm-grow-0">
             <i class="bi bi-printer me-1"></i> Print
         </button>
-        {% if request.user.is_superuser or request.user.role == 'admin' or request.user.role == 'superadmin' %}
-            <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-secondary btn-sm">&larr; Back to Dashboard</a>
+        {% if is_admin %}
+            <a href="{% url 'admin_dashboard' %}" class="btn btn-primary btn-sm fw-semibold flex-fill flex-sm-grow-0">
+                <i class="bi bi-arrow-left me-1"></i> Dashboard
+            </a>
         {% endif %}
     </div>
 </div>
 
-<!-- Summary Stat Cards -->
-<div class="row g-3 mb-4">
-    <div class="col-md-4 col-6">
-        <div class="card border-info bg-dark h-100">
-            <div class="card-body">
-                <h6 class="text-info text-uppercase small fw-bold">Total Exams</h6>
-                <h2 class="display-6 fw-bold text-white mb-0">{{ exams|length }}</h2>
+<!-- Live Stat Cards -->
+<div class="row g-2 g-md-3 mb-3 mb-md-4">
+    <div class="col-4">
+        <div class="card border-info bg-dark h-100 rounded-3">
+            <div class="card-body p-2 p-sm-3 text-center text-sm-start">
+                <h6 class="text-info text-uppercase small fw-bold mb-1 stat-label text-truncate">Classes</h6>
+                <h2 class="fs-2 fw-bold text-white mb-0 stat-value">{{ class_wise_data|length }}</h2>
             </div>
         </div>
     </div>
-    <div class="col-md-4 col-6">
-        <div class="card border-success bg-dark h-100">
-            <div class="card-body">
-                <h6 class="text-success text-uppercase small fw-bold">Marks Entries</h6>
-                <h2 class="display-6 fw-bold text-white mb-0">
-                    {% if marks_list %}{{ marks_list|length }}{% else %}{{ marks|length }}{% endif %}
-                </h2>
+    <div class="col-4">
+        <div class="card border-primary bg-dark h-100 rounded-3">
+            <div class="card-body p-2 p-sm-3 text-center text-sm-start">
+                <h6 class="text-primary text-uppercase small fw-bold mb-1 stat-label text-truncate">Exams</h6>
+                <h2 class="fs-2 fw-bold text-white mb-0 stat-value">{{ exams|length }}</h2>
             </div>
         </div>
     </div>
-    <div class="col-md-4 col-12">
-        <div class="card border-warning bg-dark h-100">
-            <div class="card-body">
-                <h6 class="text-warning text-uppercase small fw-bold">Institution</h6>
-                <h5 class="fw-bold text-white mb-1">{{ request.user.institution.name|default:"EMS Portal" }}</h5>
-                <span class="small text-secondary">Role-scoped results</span>
+    <div class="col-4">
+        <div class="card border-success bg-dark h-100 rounded-3">
+            <div class="card-body p-2 p-sm-3 text-center text-sm-start">
+                <h6 class="text-success text-uppercase small fw-bold mb-1 stat-label text-truncate">Marks</h6>
+                <h2 class="fs-2 fw-bold text-white mb-0 stat-value">{{ marks_list|length }}</h2>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Exams Grid -->
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h5 class="text-info fw-bold mb-0"><i class="bi bi-calendar2-check me-1"></i> Exams</h5>
-    {% if exams %}
-        <span class="badge bg-secondary">{{ exams|length }} Scheduled</span>
-    {% endif %}
-</div>
-
-<div class="row g-3 mb-5">
-    {% for exam in exams %}
-        <div class="col-md-6 col-lg-4">
-            <div class="card exam-card border-secondary bg-dark h-100 rounded-3">
-                <div class="card-body d-flex flex-column justify-content-between">
-                    <div>
-                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                            <h5 class="card-title text-white fw-bold mb-0">{{ exam.name }}</h5>
-                            <span class="badge bg-primary">{{ exam.total_marks }} Marks</span>
-                        </div>
-                        <p class="small text-light mb-1">
-                            <i class="bi bi-mortarboard text-warning me-1"></i>
-                            Course: <span class="text-info">{{ exam.course.name }}</span>
-                        </p>
-                    </div>
-                    <div class="pt-2 mt-2 border-top border-secondary border-opacity-50 d-flex justify-content-between align-items-center small text-secondary">
-                        <span><i class="bi bi-calendar3 me-1"></i> {{ exam.date }}</span>
-                        {% if request.user.is_superuser or request.user.role == 'admin' or request.user.role == 'superadmin' %}
-                            <form method="POST" class="d-inline no-print" onsubmit="return confirm('Delete exam {{ exam.name }}?');">
-                                {% csrf_token %}
-                                <input type="hidden" name="action" value="delete_exam">
-                                <input type="hidden" name="exam_id" value="{{ exam.id }}">
-                                <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" title="Delete Exam">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </form>
-                        {% endif %}
-                    </div>
-                </div>
+<!-- Class Dropdown + Subject Dropdown + Live Search -->
+<div class="card border-secondary bg-dark rounded-3 mb-3 mb-md-4 no-print">
+    <div class="card-body p-3">
+        <form method="GET" action="{% url 'exams_list' %}" class="row g-2 g-sm-3 align-items-end">
+            <div class="col-12 col-sm-6 col-md-4">
+                <label for="courseDropdown" class="form-label small text-secondary fw-semibold mb-1">
+                    <i class="bi bi-mortarboard text-warning me-1"></i>Class / Course
+                </label>
+                <select id="courseDropdown" name="course"
+                        onchange="this.form.submit()"
+                        class="form-select form-select-sm bg-body-tertiary border-secondary text-white">
+                    <option value="" {% if not selected_course_id %}selected{% endif %}>All Classes</option>
+                    {% for c in courses %}
+                        <option value="{{ c.id }}" {% if selected_course_id == c.id|stringformat:'s' %}selected{% endif %}>
+                            {{ c.name }}
+                        </option>
+                    {% endfor %}
+                </select>
             </div>
-        </div>
-    {% empty %}
-        <div class="col-12">
-            <div class="card border-secondary bg-dark text-center p-4 rounded-3">
-                <p class="text-secondary mb-0">No exams created yet.</p>
+
+            <div class="col-12 col-sm-6 col-md-4">
+                <label for="subjectDropdown" class="form-label small text-secondary fw-semibold mb-1">
+                    <i class="bi bi-book text-info me-1"></i>Subject
+                </label>
+                <select id="subjectDropdown" name="subject"
+                        onchange="this.form.submit()"
+                        class="form-select form-select-sm bg-body-tertiary border-secondary text-white">
+                    <option value="" {% if not selected_subject_id %}selected{% endif %}>All Subjects</option>
+                    {% for sub in subjects %}
+                        <option value="{{ sub.id }}" {% if selected_subject_id == sub.id|stringformat:'s' %}selected{% endif %}>
+                            {{ sub.name }}{% if not selected_course_id %} ({{ sub.course.name }}){% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
             </div>
-        </div>
-    {% endfor %}
-</div>
 
-<!-- Student Marks Header & Filters -->
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
-    <h5 class="text-warning fw-bold mb-0"><i class="bi bi-award me-1"></i> Student Marks</h5>
-    <div class="d-flex gap-2 flex-wrap">
-        <select id="examFilter" class="form-select form-select-sm bg-dark border-secondary text-white" style="width: 190px;">
-            <option value="">All Exams</option>
-            {% for exam in exams %}
-                <option value="{{ exam.name|lower }}">{{ exam.name }}</option>
-            {% endfor %}
-        </select>
-        <input type="text" id="marksSearch"
-               class="form-control form-control-sm bg-dark border-secondary text-white"
-               placeholder="Search student, subject, grade..." style="width: 230px;">
-    </div>
-</div>
-
-<!-- Student Marks Table -->
-<div class="card border-secondary bg-dark rounded-3 overflow-hidden">
-    <div class="table-responsive">
-        <table class="table table-dark table-striped table-hover align-middle mb-0" id="marksTable">
-            <thead>
-                <tr class="text-secondary small text-uppercase">
-                    <th class="ps-3">Student</th>
-                    <th>Exam</th>
-                    <th>Subject</th>
-                    <th class="text-center">Marks</th>
-                    <th class="text-center">Percentage</th>
-                    <th class="text-center">Grade</th>
-                    {% if request.user.is_superuser or request.user.role == 'admin' or request.user.role == 'superadmin' %}
-                        <th class="text-end pe-3 no-print">Actions</th>
+            <div class="col-12 col-md-4">
+                <label for="marksSearch" class="form-label small text-secondary fw-semibold mb-1">
+                    <i class="bi bi-search text-success me-1"></i>Search
+                </label>
+                <div class="d-flex gap-2">
+                    <input type="text" id="marksSearch"
+                           class="form-control form-control-sm bg-body-tertiary border-secondary text-white"
+                           placeholder="Student, exam, grade...">
+                    {% if selected_course_id or selected_subject_id %}
+                        <a href="{% url 'exams_list' %}" class="btn btn-outline-secondary btn-sm text-nowrap flex-shrink-0">Reset</a>
                     {% endif %}
-                </tr>
-            </thead>
-            <tbody>
-                {% for m in marks_list|default:marks %}
-                    {% widthratio m.marks_obtained m.exam.total_marks 100 as pct %}
-                    <tr class="marks-row" data-exam="{{ m.exam.name|lower }}">
-                        <td class="ps-3 fw-semibold text-white">
-                            {{ m.student.get_full_name|default:m.student.username }}
-                        </td>
-                        <td>{{ m.exam.name }}</td>
-                        <td>{{ m.subject.name }}</td>
-                        <td class="text-center fw-bold">{{ m.marks_obtained }} / {{ m.exam.total_marks }}</td>
-                        <td class="text-center">
-                            <span class="badge {% if pct|add:0 >= 75 %}bg-success{% elif pct|add:0 >= 35 %}bg-info text-dark{% else %}bg-danger{% endif %}">
-                                {{ pct }}%
-                            </span>
-                        </td>
-                        <td class="text-center">
-                            <span class="badge bg-primary">{{ m.grade|default:"-" }}</span>
-                        </td>
-                        {% if request.user.is_superuser or request.user.role == 'admin' or request.user.role == 'superadmin' %}
-                            <td class="text-end pe-3 text-nowrap no-print">
-                                <button type="button"
-                                        class="btn btn-outline-info btn-sm edit-marks-btn"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#editMarksModal"
-                                        data-id="{{ m.id }}"
-                                        data-marks="{{ m.marks_obtained }}"
-                                        data-grade="{{ m.grade|default:'' }}">
-                                    Edit
-                                </button>
-                                <form method="POST" class="d-inline"
-                                      onsubmit="return confirm('Delete marks for {{ m.student.username }}?');">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="action" value="delete_marks">
-                                    <input type="hidden" name="marks_id" value="{{ m.id }}">
-                                    <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
-                                </form>
-                            </td>
-                        {% endif %}
-                    </tr>
-                {% empty %}
-                    <tr>
-                        <td colspan="7" class="text-center text-secondary py-4">No marks added yet.</td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                </div>
+            </div>
+        </form>
     </div>
 </div>
 
-<!-- Edit Marks Modal (Admin Only) -->
-{% if request.user.is_superuser or request.user.role == 'admin' or request.user.role == 'superadmin' %}
-<div class="modal fade" id="editMarksModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content bg-dark border-secondary">
-            <form method="POST">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="edit_marks">
-                <input type="hidden" name="marks_id" id="editMarksId">
-                <div class="modal-header border-secondary">
-                    <h5 class="modal-title text-white">Edit Marks</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label for="editMarksObtained" class="form-label small text-light">Marks Obtained *</label>
-                        <input type="number" step="0.5" min="0" id="editMarksObtained" name="marks_obtained"
-                               class="form-control bg-body-tertiary border-secondary text-white" required>
+<!-- Class-Wise Details & Marks -->
+{% for group in class_wise_data %}
+<div class="card class-block bg-dark rounded-4 mb-3 mb-md-4 overflow-hidden shadow-sm">
+    <!-- Class Header -->
+    <div class="card-header bg-body-tertiary border-secondary border-opacity-50 py-3 px-3 px-md-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+            <i class="bi bi-mortarboard-fill text-warning fs-5 flex-shrink-0"></i>
+            <h5 class="fw-bold text-white mb-0 fs-6 fs-sm-5 text-truncate">{{ group.course.name }}</h5>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+            <span class="badge bg-info text-dark">{{ group.exam_count }} Exams</span>
+            <span class="badge bg-success">{{ group.marks_count }} Records</span>
+        </div>
+    </div>
+
+    <div class="card-body p-3">
+        <!-- Scheduled Exams List -->
+        <div class="mb-3">
+            <div class="small text-secondary text-uppercase fw-bold mb-2">Exams in {{ group.course.name }}</div>
+            <div class="d-flex flex-wrap gap-2">
+                {% for exam in group.exams %}
+                    <span class="badge bg-body-tertiary text-light border border-secondary py-2 px-3 fw-normal exam-pill">
+                        <strong class="text-white">{{ exam.name }}</strong>
+                        &bull; {{ exam.date }}
+                        &bull; <span class="text-info">{{ exam.total_marks }} Marks</span>
+                    </span>
+                {% empty %}
+                    <span class="small text-secondary">No exams found for this class.</span>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Desktop / Tablet Table -->
+        <div class="table-responsive d-none d-md-block">
+            <table class="table table-dark table-hover align-middle mb-0 marks-table">
+                <thead>
+                    <tr class="text-secondary small text-uppercase">
+                        <th>Student</th>
+                        <th>Subject</th>
+                        <th>Exam</th>
+                        <th class="text-center">Marks</th>
+                        <th class="text-center">Percentage</th>
+                        <th class="text-center">Grade</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in group.marks %}
+                        {% widthratio m.marks_obtained m.exam.total_marks 100 as pct %}
+                        <tr class="marks-row">
+                            <td>
+                                <div class="fw-semibold text-white">{{ m.student.get_full_name|default:m.student.username }}</div>
+                                <div class="small text-secondary">@{{ m.student.username }}</div>
+                            </td>
+                            <td class="text-warning fw-medium">{{ m.subject.name }}</td>
+                            <td class="text-info">{{ m.exam.name }}</td>
+                            <td class="text-center fw-bold">{{ m.marks_obtained }} / {{ m.exam.total_marks }}</td>
+                            <td class="text-center">
+                                <span class="badge {% if pct|add:0 >= 75 %}bg-success{% elif pct|add:0 >= 35 %}bg-info text-dark{% else %}bg-danger{% endif %}">
+                                    {{ pct }}%
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-primary">{{ m.grade|default:"-" }}</span>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-secondary py-3 small">
+                                No marks found for this selection.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Mobile Card View -->
+        <div class="d-md-none d-grid gap-2">
+            {% for m in group.marks %}
+                {% widthratio m.marks_obtained m.exam.total_marks 100 as pct %}
+                <div class="mobile-mark-card p-3 marks-card">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <div class="min-w-0">
+                            <div class="fw-semibold text-white text-truncate">{{ m.student.get_full_name|default:m.student.username }}</div>
+                            <div class="small text-secondary text-truncate">@{{ m.student.username }}</div>
+                        </div>
+                        <span class="badge {% if pct|add:0 >= 75 %}bg-success{% elif pct|add:0 >= 35 %}bg-info text-dark{% else %}bg-danger{% endif %} flex-shrink-0">
+                            {{ pct }}%
+                        </span>
                     </div>
-                    <div class="mb-0">
-                        <label for="editMarksGrade" class="form-label small text-light">Grade</label>
-                        <input type="text" id="editMarksGrade" name="grade"
-                               class="form-control bg-body-tertiary border-secondary text-white">
+
+                    <div class="d-flex flex-wrap justify-content-between gap-2 small mb-2">
+                        <span class="text-warning"><i class="bi bi-book me-1"></i>{{ m.subject.name }}</span>
+                        <span class="text-info"><i class="bi bi-file-earmark-text me-1"></i>{{ m.exam.name }}</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top border-secondary border-opacity-25">
+                        <span class="fw-bold text-white">{{ m.marks_obtained }} / {{ m.exam.total_marks }}</span>
+                        <span class="badge bg-primary">{{ m.grade|default:"-" }}</span>
                     </div>
                 </div>
-                <div class="modal-footer border-secondary">
-                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-info text-dark btn-sm fw-semibold">Update</button>
+            {% empty %}
+                <div class="text-center text-secondary py-3 small">
+                    No marks found for this selection.
                 </div>
-            </form>
+            {% endfor %}
         </div>
     </div>
 </div>
-{% endif %}
+{% empty %}
+<div class="card border-secondary bg-dark text-center p-4 p-md-5 rounded-4">
+    <p class="text-secondary mb-0">No classes or results found.</p>
+</div>
+{% endfor %}
 
 <script>
-    document.querySelectorAll('.edit-marks-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            document.getElementById('editMarksId').value = btn.dataset.id;
-            document.getElementById('editMarksObtained').value = btn.dataset.marks;
-            document.getElementById('editMarksGrade').value = btn.dataset.grade;
-        });
-    });
-
     const searchEl = document.getElementById('marksSearch');
-    const examFilterEl = document.getElementById('examFilter');
-
-    function filterMarks() {
-        const q = (searchEl?.value || '').toLowerCase().trim();
-        const ex = (examFilterEl?.value || '').toLowerCase().trim();
-        document.querySelectorAll('.marks-row').forEach(row => {
-            const matchText = !q || row.textContent.toLowerCase().includes(q);
-            const matchExam = !ex || (row.dataset.exam || '').includes(ex);
-            row.style.display = (matchText && matchExam) ? '' : 'none';
+    if (searchEl) {
+        searchEl.addEventListener('input', function () {
+            const q = this.value.toLowerCase().trim();
+            document.querySelectorAll('.marks-row, .marks-card').forEach(el => {
+                el.style.display = el.textContent.toLowerCase().includes(q) ? '' : 'none';
+            });
+            // Hide empty class blocks only while searching
+            document.querySelectorAll('.class-block').forEach(block => {
+                if (!q) {
+                    block.style.display = '';
+                    return;
+                }
+                const visibleRows = block.querySelectorAll('.marks-row:not([style*="display: none"]), .marks-card:not([style*="display: none"])').length;
+                block.style.display = visibleRows > 0 ? '' : 'none';
+            });
         });
     }
-
-    searchEl?.addEventListener('input', filterMarks);
-    examFilterEl?.addEventListener('change', filterMarks);
 </script>
 {% endblock %}

@@ -13,27 +13,39 @@
         transform: translateY(-2px);
     }
     .role-card-btn.active {
-        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3);
+        font-weight: 600;
+    }
+    @media (max-width: 575.98px) {
+        .role-card-btn {
+            padding: 0.65rem 0.25rem !important;
+        }
+        .role-card-btn i {
+            font-size: 1.25rem !important;
+        }
+        .role-card-btn span {
+            font-size: 0.72rem !important;
+        }
     }
 </style>
 
-<div class="row justify-content-center py-3">
-    <div class="col-xl-10 col-lg-11">
+<div class="row justify-content-center py-2 py-md-3">
+    <div class="col-12 col-xl-10 col-lg-11 px-2 px-sm-3">
         <div class="card border-secondary bg-dark shadow-lg overflow-hidden rounded-4">
             <div class="row g-0">
 
-                <!-- Left Panel: Branding & Quick Guide -->
+                <!-- Left Panel: Branding & Quick Guide (Desktop/Tablet) -->
                 <div class="col-md-4 d-none d-md-flex flex-column justify-content-between p-4 p-lg-5 text-white"
                      style="background: linear-gradient(145deg, #0d6efd 0%, #0a2558 100%);">
                     <div>
                         <div class="d-flex align-items-center gap-2 mb-3">
-                            <div class="bg-white text-primary rounded-3 d-flex align-items-center justify-content-center"
+                            <div class="bg-white text-primary rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
                                  style="width: 42px; height: 42px;">
                                 <i class="bi bi-person-plus-fill fs-5"></i>
                             </div>
-                            <div>
-                                <h5 class="fw-bold mb-0">Add Member</h5>
-                                <small class="text-white-50">
+                            <div class="min-w-0">
+                                <h5 class="fw-bold mb-0 text-truncate">Add Member</h5>
+                                <small class="text-white-50 text-truncate d-block">
                                     {{ request.user.institution.name|default:"EMS Portal" }}
                                 </small>
                             </div>
@@ -68,14 +80,34 @@
                     </div>
                 </div>
 
+                <!-- Mobile Top Banner (Visible only on phones) -->
+                <div class="col-12 d-md-none p-3 text-white d-flex align-items-center justify-content-between"
+                     style="background: linear-gradient(135deg, #0d6efd 0%, #0a2558 100%);">
+                    <div class="d-flex align-items-center gap-2 min-w-0">
+                        <div class="bg-white text-primary rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                             style="width: 36px; height: 36px;">
+                            <i class="bi bi-person-plus-fill fs-6"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="fw-bold lh-sm text-truncate" style="font-size: 0.95rem;">Add Member</div>
+                            <small class="text-white-50 text-truncate d-block" style="font-size: 0.72rem;">
+                                {{ request.user.institution.name|default:"EMS Portal" }}
+                            </small>
+                        </div>
+                    </div>
+                    <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-light btn-sm py-1 px-2 flex-shrink-0">
+                        <i class="bi bi-arrow-left me-1"></i>Back
+                    </a>
+                </div>
+
                 <!-- Right Panel: Form -->
-                <div class="col-md-8 p-4 p-lg-5">
-                    <div class="d-flex justify-content-between align-items-center mb-4">
+                <div class="col-12 col-md-8 p-3 p-sm-4 p-lg-5">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-3 mb-md-4">
                         <div>
-                            <h3 class="fw-bold text-white mb-1">Add New Member</h3>
+                            <h3 class="fw-bold text-white mb-1 fs-4 fs-md-3">Add New Member</h3>
                             <p class="text-secondary small mb-0">Select a role and enter login details below.</p>
                         </div>
-                        <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+                        <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-secondary btn-sm d-none d-md-inline-flex align-items-center flex-shrink-0">
                             <i class="bi bi-arrow-left me-1"></i> Back
                         </a>
                     </div>
@@ -98,28 +130,28 @@
 
                         <!-- Interactive Role Selector -->
                         <label class="form-label small text-light fw-semibold mb-2">Select Role *</label>
-                        <div class="row g-2 mb-4" id="roleSelector">
+                        <div class="row g-2 mb-3 mb-md-4" id="roleSelector">
                             <div class="col-4">
-                                <button type="button" class="btn btn-outline-warning w-100 py-2 role-card-btn active" data-role="student">
+                                <button type="button" class="btn btn-outline-warning w-100 py-2 role-card-btn active rounded-3" data-role="student">
                                     <i class="bi bi-backpack d-block fs-4 mb-1"></i>
                                     <span class="small fw-semibold">Student</span>
                                 </button>
                             </div>
                             <div class="col-4">
-                                <button type="button" class="btn btn-outline-success w-100 py-2 role-card-btn" data-role="teacher">
+                                <button type="button" class="btn btn-outline-success w-100 py-2 role-card-btn rounded-3" data-role="teacher">
                                     <i class="bi bi-person-workspace d-block fs-4 mb-1"></i>
                                     <span class="small fw-semibold">Teacher</span>
                                 </button>
                             </div>
                             <div class="col-4">
-                                <button type="button" class="btn btn-outline-primary w-100 py-2 role-card-btn" data-role="admin">
+                                <button type="button" class="btn btn-outline-primary w-100 py-2 role-card-btn rounded-3" data-role="admin">
                                     <i class="bi bi-person-gear d-block fs-4 mb-1"></i>
                                     <span class="small fw-semibold">Co-Admin</span>
                                 </button>
                             </div>
                         </div>
 
-                        <!-- Course Dropdown (Sirf Student ke liye dikhega) -->
+                        <!-- Course Dropdown (Only visible for Student) -->
                         <div class="mb-3" id="courseFieldWrapper">
                             <label for="course" class="form-label small text-light fw-semibold">Assign Course / Class</label>
                             <div class="input-group">
@@ -136,14 +168,14 @@
                         </div>
 
                         <!-- Personal Details -->
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-6">
+                        <div class="row g-2 g-sm-3 mb-3">
+                            <div class="col-12 col-sm-6">
                                 <label for="first_name" class="form-label small text-light fw-semibold">First Name *</label>
                                 <input type="text" id="first_name" name="first_name"
                                        class="form-control bg-body-tertiary border-secondary text-white"
                                        placeholder="e.g. Aarav" required>
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-12 col-sm-6">
                                 <label for="last_name" class="form-label small text-light fw-semibold">Last Name</label>
                                 <input type="text" id="last_name" name="last_name"
                                        class="form-control bg-body-tertiary border-secondary text-white"
@@ -152,8 +184,8 @@
                         </div>
 
                         <!-- Account Credentials -->
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-6">
+                        <div class="row g-2 g-sm-3 mb-3">
+                            <div class="col-12 col-sm-6">
                                 <label for="username" class="form-label small text-light fw-semibold">Username *</label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-body-tertiary border-secondary text-secondary">
@@ -164,21 +196,21 @@
                                            placeholder="e.g. aarav_10a" required>
                                 </div>
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-12 col-sm-6">
                                 <label for="phone" class="form-label small text-light fw-semibold">Phone</label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-body-tertiary border-secondary text-secondary">
                                         <i class="bi bi-telephone"></i>
                                     </span>
-                                    <input type="text" id="phone" name="phone"
+                                    <input type="tel" id="phone" name="phone"
                                            class="form-control bg-body-tertiary border-secondary text-white"
                                            placeholder="e.g. 9876543210">
                                 </div>
                             </div>
                         </div>
 
-                        <div class="row g-3 mb-4">
-                            <div class="col-md-6">
+                        <div class="row g-2 g-sm-3 mb-4">
+                            <div class="col-12 col-sm-6">
                                 <label for="email" class="form-label small text-light fw-semibold">Email</label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-body-tertiary border-secondary text-secondary">
@@ -189,7 +221,7 @@
                                            placeholder="e.g. aarav@school.com">
                                 </div>
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-12 col-sm-6">
                                 <label for="password" class="form-label small text-light fw-semibold">Password *</label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-body-tertiary border-secondary text-secondary">
@@ -198,7 +230,7 @@
                                     <input type="password" id="password" name="password"
                                            class="form-control bg-body-tertiary border-secondary text-white"
                                            placeholder="Enter login password" required>
-                                    <button class="btn btn-outline-secondary" type="button" id="togglePassword" title="Show/Hide Password">
+                                    <button class="btn btn-outline-secondary" type="button" id="togglePassword" title="Show/Hide Password" aria-label="Show or hide password">
                                         <i class="bi bi-eye" id="toggleIcon"></i>
                                     </button>
                                 </div>
@@ -207,7 +239,7 @@
 
                         <!-- Submit -->
                         <div class="d-grid">
-                            <button type="submit" class="btn btn-primary btn-lg fw-semibold rounded-3">
+                            <button type="submit" class="btn btn-primary btn-lg fw-semibold rounded-3 py-2 py-md-2">
                                 <i class="bi bi-check-circle me-1"></i> Save Member
                             </button>
                         </div>

@@ -1,71 +1,78 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Teacher Dashboard | EMS Portal</title>
+    <title>Teacher Dashboard | {{ request.user.institution.name|default:"EMS Portal" }}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         :root {
-            --sidebar-bg: #1c1d2e;
-            --sidebar-hover: rgba(108, 99, 255, 0.14);
-            --accent: #6c63ff;
-            --page-bg: #f4f5fa;
-            --card-bg: #ffffff;
-            --text-dark: #1f2430;
-            --text-muted: #7a8194;
-            --border-soft: #eaecf4;
+            --bg-main: #0d1117;
+            --bg-sidebar: #131822;
+            --bg-card: #161b26;
+            --bg-card-alt: #1c2230;
+            --border-soft: rgba(255, 255, 255, 0.09);
+            --accent: #3b82f6;
+            --accent-glow: rgba(59, 130, 246, 0.25);
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
         }
 
-        body {
+        html, body {
             font-family: 'Inter', sans-serif;
-            background-color: var(--page-bg);
-            color: var(--text-dark);
+            background-color: var(--bg-main);
+            color: var(--text-main);
             margin: 0;
+            overflow-x: hidden;
         }
 
         .app-shell {
             display: flex;
             min-height: 100vh;
+            width: 100%;
         }
 
         /* Sidebar */
         .sidebar {
-            width: 245px;
-            background: var(--sidebar-bg);
-            color: #c6c9d6;
+            width: 250px;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border-soft);
             display: flex;
             flex-direction: column;
-            padding: 22px 14px;
+            padding: 20px 14px;
             position: fixed;
             top: 0;
             left: 0;
             bottom: 0;
             z-index: 1040;
+            overflow-y: auto;
             transition: transform 0.25s ease;
         }
 
         .brand-box {
             display: flex;
             align-items: center;
-            gap: 12px;
-            padding: 4px 8px 24px 8px;
+            justify-content: space-between;
+            padding: 4px 8px 22px 8px;
+            border-bottom: 1px solid var(--border-soft);
+            margin-bottom: 16px;
         }
 
         .brand-icon {
             width: 40px;
             height: 40px;
             border-radius: 12px;
-            background: var(--accent);
+            background: linear-gradient(135deg, #2563eb, #06b6d4);
             color: #fff;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.25rem;
-            box-shadow: 0 8px 18px rgba(108, 99, 255, 0.35);
+            font-size: 1.2rem;
+            flex-shrink: 0;
+            box-shadow: 0 6px 16px var(--accent-glow);
         }
 
         .nav-link-custom {
@@ -74,29 +81,30 @@
             gap: 12px;
             padding: 11px 14px;
             border-radius: 10px;
-            color: #a9adc1;
+            color: var(--text-muted);
             text-decoration: none;
             font-size: 0.9rem;
             font-weight: 500;
             margin-bottom: 4px;
-            transition: all 0.2s ease;
+            transition: all 0.18s ease;
         }
 
         .nav-link-custom:hover {
-            background: var(--sidebar-hover);
+            background: rgba(59, 130, 246, 0.12);
             color: #fff;
         }
 
         .nav-link-custom.active {
             background: var(--accent);
             color: #fff;
-            box-shadow: 0 8px 16px rgba(108, 99, 255, 0.28);
+            font-weight: 600;
+            box-shadow: 0 6px 16px var(--accent-glow);
         }
 
         .sidebar-footer {
             margin-top: auto;
             padding-top: 14px;
-            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            border-top: 1px solid var(--border-soft);
         }
 
         .logout-link {
@@ -107,13 +115,13 @@
             color: #fca5a5;
         }
 
-        /* Sidebar Backdrop for Mobile */
         .sidebar-backdrop {
             display: none;
             position: fixed;
             inset: 0;
-            background: rgba(15, 23, 42, 0.45);
+            background: rgba(0, 0, 0, 0.6);
             z-index: 1030;
+            backdrop-filter: blur(2px);
         }
         .sidebar-backdrop.show {
             display: block;
@@ -121,53 +129,57 @@
 
         /* Main Area */
         .main-area {
-            margin-left: 245px;
+            margin-left: 250px;
             flex: 1;
-            padding: 20px 28px 36px 28px;
+            padding: 20px 26px 36px 26px;
             min-width: 0;
+            width: 100%;
         }
 
         /* Topbar */
         .topbar {
-            background: var(--card-bg);
+            background: var(--bg-card);
             border: 1px solid var(--border-soft);
             border-radius: 14px;
-            padding: 10px 18px;
+            padding: 10px 16px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 16px;
-            margin-bottom: 24px;
-            box-shadow: 0 4px 16px rgba(31, 36, 48, 0.03);
+            gap: 12px;
+            margin-bottom: 22px;
         }
 
         .search-wrap {
             position: relative;
             flex: 1;
-            max-width: 440px;
+            min-width: 0;
+            max-width: 420px;
         }
 
         .search-wrap input {
             width: 100%;
             border: 1px solid var(--border-soft);
-            background: #f8f9fc;
+            background: var(--bg-card-alt);
             border-radius: 10px;
-            padding: 9px 40px 9px 14px;
-            font-size: 0.88rem;
-            color: var(--text-dark);
+            padding: 8px 36px 8px 12px;
+            font-size: 0.87rem;
+            color: var(--text-main);
             outline: none;
             transition: border-color 0.2s ease;
         }
+        .search-wrap input::placeholder {
+            color: var(--text-muted);
+        }
         .search-wrap input:focus {
             border-color: var(--accent);
-            background: #fff;
         }
         .search-wrap i {
             position: absolute;
-            right: 14px;
+            right: 12px;
             top: 50%;
             transform: translateY(-50%);
             color: var(--text-muted);
+            font-size: 0.85rem;
         }
 
         .icon-btn {
@@ -175,24 +187,25 @@
             height: 38px;
             border-radius: 10px;
             border: 1px solid var(--border-soft);
-            background: #fff;
-            color: var(--text-dark);
+            background: var(--bg-card-alt);
+            color: var(--text-main);
             display: inline-flex;
             align-items: center;
             justify-content: center;
             text-decoration: none;
             cursor: pointer;
+            flex-shrink: 0;
         }
         .icon-btn:hover {
             border-color: var(--accent);
-            color: var(--accent);
+            color: #60a5fa;
         }
 
         .avatar-circle {
-            width: 40px;
-            height: 40px;
+            width: 38px;
+            height: 38px;
             border-radius: 50%;
-            background: linear-gradient(135deg, #6c63ff, #4f46e5);
+            background: linear-gradient(135deg, #2563eb, #06b6d4);
             color: #fff;
             font-weight: 700;
             display: inline-flex;
@@ -201,27 +214,42 @@
             flex-shrink: 0;
         }
 
-        /* Quick Action Tiles */
+        /* Hero Banner */
+        .hero-banner {
+            background: linear-gradient(135deg, #13233f 0%, #162a46 55%, #161b26 100%);
+            border: 1px solid rgba(59, 130, 246, 0.28);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 22px;
+        }
+
+        .quick-actions-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
         .action-tile {
-            background: #eceeff;
-            border: 1px solid #dfe2ff;
-            border-radius: 14px;
-            padding: 13px 18px;
+            background: rgba(59, 130, 246, 0.12);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 12px;
+            padding: 11px 16px;
             text-align: center;
             text-decoration: none;
-            color: #2d3142;
-            font-size: 0.83rem;
+            color: #e2e8f0;
+            font-size: 0.82rem;
             font-weight: 600;
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 5px;
-            min-width: 128px;
+            justify-content: center;
+            gap: 4px;
+            min-width: 118px;
             transition: all 0.2s ease;
         }
         .action-tile i {
-            font-size: 1.2rem;
-            color: var(--accent);
+            font-size: 1.15rem;
+            color: #60a5fa;
         }
         .action-tile:hover {
             background: var(--accent);
@@ -235,40 +263,39 @@
 
         /* KPI Cards */
         .stat-card {
-            background: var(--card-bg);
+            background: var(--bg-card);
             border: 1px solid var(--border-soft);
             border-radius: 16px;
-            padding: 18px;
-            box-shadow: 0 6px 18px rgba(31, 36, 48, 0.03);
-            transition: transform 0.2s ease;
+            padding: 16px;
+            transition: transform 0.2s ease, border-color 0.2s ease;
             height: 100%;
         }
         .stat-card:hover {
-            transform: translateY(-3px);
+            transform: translateY(-2px);
+            border-color: rgba(59, 130, 246, 0.45);
         }
 
         .stat-icon-box {
-            width: 50px;
-            height: 50px;
+            width: 44px;
+            height: 44px;
             border-radius: 12px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.35rem;
+            font-size: 1.2rem;
             flex-shrink: 0;
         }
-        .stat-purple { background: #efeeff; color: #6c63ff; }
-        .stat-blue   { background: #e8f4ff; color: #2b8af7; }
-        .stat-amber  { background: #fff6e5; color: #f59e0b; }
-        .stat-rose   { background: #ffecee; color: #ef4444; }
+        .stat-blue   { background: rgba(59, 130, 246, 0.15); color: #60a5fa; }
+        .stat-cyan   { background: rgba(6, 182, 212, 0.15);  color: #22d3ee; }
+        .stat-green  { background: rgba(34, 197, 94, 0.15);  color: #4ade80; }
+        .stat-red    { background: rgba(239, 68, 68, 0.15);  color: #f87171; }
 
         /* Panels */
         .panel-card {
-            background: var(--card-bg);
+            background: var(--bg-card);
             border: 1px solid var(--border-soft);
             border-radius: 16px;
-            padding: 20px;
-            box-shadow: 0 6px 18px rgba(31, 36, 48, 0.03);
+            padding: 18px;
             height: 100%;
         }
 
@@ -283,7 +310,7 @@
         }
         .chart-center-text {
             position: absolute;
-            top: 44%;
+            top: 43%;
             left: 50%;
             transform: translate(-50%, -50%);
             text-align: center;
@@ -295,39 +322,14 @@
             max-height: 360px;
             overflow-y: auto;
             padding-right: 4px;
+            -webkit-overflow-scrolling: touch;
         }
         .scroll-box::-webkit-scrollbar {
             width: 5px;
         }
         .scroll-box::-webkit-scrollbar-thumb {
-            background: #d8dce8;
+            background: #2d3748;
             border-radius: 10px;
-        }
-
-        .activity-item {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 12px 0;
-            border-bottom: 1px solid #f0f2f7;
-        }
-        .activity-item:last-child {
-            border-bottom: none;
-        }
-
-        .student-avatar {
-            width: 38px;
-            height: 38px;
-            border-radius: 50%;
-            background: #eef0ff;
-            color: var(--accent);
-            font-weight: 700;
-            font-size: 0.85rem;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
         }
 
         .subject-row {
@@ -337,25 +339,24 @@
             gap: 12px;
             padding: 12px;
             border-radius: 12px;
-            border: 1px solid #f0f2f7;
-            background: #fafbfe;
+            border: 1px solid var(--border-soft);
+            background: var(--bg-card-alt);
             margin-bottom: 10px;
-            transition: all 0.2s ease;
+            transition: border-color 0.2s ease;
         }
         .subject-row:last-child {
             margin-bottom: 0;
         }
         .subject-row:hover {
-            border-color: #d6d9ff;
-            background: #f4f5ff;
+            border-color: rgba(59, 130, 246, 0.5);
         }
 
         .index-pill {
-            min-width: 52px;
-            padding: 8px 6px;
+            min-width: 46px;
+            padding: 7px 5px;
             border-radius: 10px;
-            background: #efeeff;
-            color: var(--accent);
+            background: rgba(59, 130, 246, 0.16);
+            color: #60a5fa;
             text-align: center;
             font-weight: 700;
             font-size: 0.78rem;
@@ -363,11 +364,37 @@
             flex-shrink: 0;
         }
 
-        .badge-soft-success { background: #e9f9ef; color: #16a34a; font-weight: 600; padding: 5px 10px; border-radius: 999px; font-size: 0.74rem; }
-        .badge-soft-danger  { background: #fef2f2; color: #dc2626; font-weight: 600; padding: 5px 10px; border-radius: 999px; font-size: 0.74rem; }
-        .badge-soft-warning { background: #fffbeb; color: #d97706; font-weight: 600; padding: 5px 10px; border-radius: 999px; font-size: 0.74rem; }
+        .activity-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 11px 8px;
+            border-bottom: 1px solid var(--border-soft);
+        }
+        .activity-item:last-child {
+            border-bottom: none;
+        }
 
-        @media (max-width: 991px) {
+        .student-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: rgba(59, 130, 246, 0.18);
+            color: #60a5fa;
+            font-weight: 700;
+            font-size: 0.85rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .badge-soft-success { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); font-weight: 600; padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; white-space: nowrap; }
+        .badge-soft-danger  { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); font-weight: 600; padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; white-space: nowrap; }
+        .badge-soft-warning { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); font-weight: 600; padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; white-space: nowrap; }
+
+        @media (max-width: 991.98px) {
             .sidebar {
                 transform: translateX(-100%);
             }
@@ -376,7 +403,63 @@
             }
             .main-area {
                 margin-left: 0;
+                padding: 14px;
+            }
+        }
+
+        @media (max-width: 575.98px) {
+            .topbar {
+                padding: 8px 10px;
+                gap: 8px;
+                margin-bottom: 16px;
+            }
+            .icon-btn, .avatar-circle {
+                width: 34px;
+                height: 34px;
+            }
+            .hero-banner {
                 padding: 16px;
+            }
+            .quick-actions-grid {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                width: 100%;
+                gap: 8px;
+            }
+            .action-tile {
+                min-width: 0;
+                padding: 10px 6px;
+                font-size: 0.72rem;
+            }
+            .stat-card {
+                padding: 12px;
+            }
+            .stat-icon-box {
+                width: 36px;
+                height: 36px;
+                font-size: 1rem;
+            }
+            .stat-card h3 {
+                font-size: 1.3rem;
+            }
+            .panel-card {
+                padding: 14px;
+            }
+            .subject-row {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 10px;
+            }
+            .subject-actions {
+                display: flex;
+                width: 100%;
+                gap: 8px;
+            }
+            .subject-actions .btn {
+                flex: 1;
+            }
+            .chart-container {
+                height: 200px;
             }
         }
     </style>
@@ -388,15 +471,15 @@
 <div class="app-shell">
     <!-- Left Sidebar -->
     <aside class="sidebar" id="sidebar">
-        <div class="brand-box justify-content-between">
-            <div class="d-flex align-items-center gap-2">
+        <div class="brand-box">
+            <div class="d-flex align-items-center gap-2 min-w-0">
                 <div class="brand-icon"><i class="bi bi-mortarboard-fill"></i></div>
-                <div>
-                    <div class="fw-bold text-white lh-sm" style="font-size: 1.05rem;">EMS Portal</div>
-                    <div class="small" style="color: #8f94ab; font-size: 0.74rem;">Teacher Suite</div>
+                <div class="min-w-0">
+                    <div class="fw-bold text-white lh-sm text-truncate" style="font-size: 1rem;">EMS Portal</div>
+                    <div class="small text-truncate" style="color: var(--text-muted); font-size: 0.72rem;">Teacher Suite</div>
                 </div>
             </div>
-            <button type="button" class="btn btn-sm text-white d-lg-none" id="closeSidebar">
+            <button type="button" class="btn btn-sm text-white d-lg-none p-1" id="closeSidebar" aria-label="Close Menu">
                 <i class="bi bi-x-lg"></i>
             </button>
         </div>
@@ -423,13 +506,10 @@
             <a href="/fees/" class="nav-link-custom">
                 <i class="bi bi-wallet2"></i> Fees
             </a>
-            {% comment %} <a href="/" class="nav-link-custom">
-                <i class="bi bi-house"></i> Home
-            </a> {% endcomment %}
         </nav>
 
         <div class="sidebar-footer">
-            <a href="{% url 'logout' %}" class="nav-link-custom logout-link">
+            <a href="{% url 'logout' %}" class="nav-link-custom logout-link mb-0">
                 <i class="bi bi-box-arrow-left"></i> Logout
             </a>
         </div>
@@ -440,8 +520,8 @@
 
         <!-- Topbar -->
         <header class="topbar">
-            <div class="d-flex align-items-center gap-2 flex-grow-1">
-                <button type="button" class="icon-btn d-lg-none" id="menuToggle" title="Menu">
+            <div class="d-flex align-items-center gap-2 flex-grow-1 min-w-0">
+                <button type="button" class="icon-btn d-lg-none" id="menuToggle" title="Menu" aria-label="Open Menu">
                     <i class="bi bi-list fs-5"></i>
                 </button>
                 <div class="search-wrap">
@@ -450,22 +530,22 @@
                 </div>
             </div>
 
-            <div class="d-flex align-items-center gap-3">
-                <span class="small text-muted d-none d-md-inline fw-medium">
-                    <i class="bi bi-clock me-1 text-primary"></i><span id="dashClock">--:--:--</span>
+            <div class="d-flex align-items-center gap-2 gap-sm-3 flex-shrink-0">
+                <span class="small d-none d-md-inline fw-medium" style="color: var(--text-muted);">
+                    <i class="bi bi-clock me-1 text-info"></i><span id="dashClock">--:--:--</span>
                 </span>
                 <a href="/attendance/" class="icon-btn" title="Attendance Logs">
                     <i class="bi bi-bell"></i>
                 </a>
-                <div class="d-flex align-items-center gap-2 ps-2 border-start">
+                <div class="d-flex align-items-center gap-2 ps-2 border-start border-secondary border-opacity-25">
                     <div class="avatar-circle">
                         {{ user.first_name|default:user.username|slice:":1"|upper }}
                     </div>
                     <div class="d-none d-sm-block lh-sm">
-                        <div class="fw-semibold" style="font-size: 0.86rem;">
+                        <div class="fw-semibold text-white" style="font-size: 0.85rem;">
                             {{ user.get_full_name|default:user.username }}
                         </div>
-                        <div class="text-muted" style="font-size: 0.72rem;">Teacher</div>
+                        <div style="color: var(--text-muted); font-size: 0.72rem;">Teacher</div>
                     </div>
                 </div>
             </div>
@@ -474,32 +554,42 @@
         <!-- Django Messages -->
         {% if messages %}
             {% for message in messages %}
-                <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 mb-3" role="alert">
+                <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 mb-3 py-2 small" role="alert">
                     {{ message }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
                 </div>
             {% endfor %}
         {% endif %}
 
-        <!-- Welcome + Quick Action Tiles -->
-        <section class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <!-- Hero Welcome + Quick Action Tiles -->
+        <section class="hero-banner d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
             <div>
-                <h3 class="fw-bold mb-1" style="letter-spacing: -0.02em;">
-                    Welcome Back, {{ user.first_name|default:user.username }}
-                </h3>
-                <p class="text-muted small mb-0">
-                    Here's what's happening with your classes today ({{ today|date:"d M Y" }}).
+                <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                    <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 rounded-pill px-3 py-1">
+                        <i class="bi bi-person-workspace me-1"></i>Teacher Portal
+                    </span>
+                    {% if request.user.institution %}
+                        <span class="badge bg-secondary bg-opacity-25 text-light border border-secondary border-opacity-25">
+                            {{ request.user.institution.name }}
+                        </span>
+                    {% endif %}
+                </div>
+                <h4 class="fw-bold text-white mb-1">
+                    Welcome Back, {{ user.get_full_name|default:user.username }}
+                </h4>
+                <p class="small mb-0" style="color: var(--text-muted);">
+                    Today's class overview &bull; <span class="text-info fw-medium">{{ today|date:"d M Y" }}</span>
                 </p>
             </div>
 
-            <div class="d-flex flex-wrap gap-2">
+            <div class="quick-actions-grid">
                 <a href="{% url 'teacher_add_marks' %}" class="action-tile">
                     <i class="bi bi-pencil-square"></i>
                     <span>Add Marks</span>
                 </a>
                 <a href="{% url 'teacher_mark_attendance' %}" class="action-tile">
                     <i class="bi bi-calendar2-check"></i>
-                    <span>Mark Attendance</span>
+                    <span>Attendance</span>
                 </a>
                 <a href="{% url 'teacher_add_student' %}" class="action-tile">
                     <i class="bi bi-person-plus"></i>
@@ -508,70 +598,69 @@
             </div>
         </section>
 
-        <!-- 4 Soft KPI Cards -->
-        <section class="row g-3 mb-4">
-            <div class="col-xl-3 col-sm-6">
+        <!-- 4 KPI Cards (2x2 on mobile, 4 in row on xl) -->
+        <section class="row g-2 g-sm-3 mb-4">
+            <div class="col-6 col-xl-3">
                 <div class="stat-card">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="stat-icon-box stat-purple"><i class="bi bi-journal-bookmark-fill"></i></div>
-                        <div>
-                            <div class="text-muted small fw-medium">My Subjects</div>
-                            <h3 class="fw-bold mb-0">{{ total_subjects|default:0 }}</h3>
+                    <div class="d-flex align-items-center gap-2 gap-sm-3">
+                        <div class="stat-icon-box stat-blue"><i class="bi bi-journal-bookmark-fill"></i></div>
+                        <div class="min-w-0">
+                            <div class="small fw-medium text-truncate" style="color: var(--text-muted);">My Subjects</div>
+                            <h3 class="fw-bold text-white mb-0">{{ total_subjects|default:0 }}</h3>
                         </div>
                     </div>
-                    <div class="small mt-3 text-success fw-medium">Assigned Courses <i class="bi bi-graph-up-arrow ms-1"></i></div>
+                    <div class="small mt-2 mt-sm-3 text-info fw-medium">Assigned Courses</div>
                 </div>
             </div>
 
-            <div class="col-xl-3 col-sm-6">
+            <div class="col-6 col-xl-3">
                 <div class="stat-card">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="stat-icon-box stat-blue"><i class="bi bi-people-fill"></i></div>
-                        <div>
-                            <div class="text-muted small fw-medium">Total Students</div>
-                            <h3 class="fw-bold mb-0">{{ total_students|default:0 }}</h3>
+                    <div class="d-flex align-items-center gap-2 gap-sm-3">
+                        <div class="stat-icon-box stat-cyan"><i class="bi bi-people-fill"></i></div>
+                        <div class="min-w-0">
+                            <div class="small fw-medium text-truncate" style="color: var(--text-muted);">Students</div>
+                            <h3 class="fw-bold text-white mb-0">{{ total_students|default:0 }}</h3>
                         </div>
                     </div>
-                    <div class="small mt-3 text-success fw-medium">Active Students <i class="bi bi-graph-up-arrow ms-1"></i></div>
+                    <div class="small mt-2 mt-sm-3 text-info fw-medium">Active Enrolled</div>
                 </div>
             </div>
 
-            <div class="col-xl-3 col-sm-6">
+            <div class="col-6 col-xl-3">
                 <div class="stat-card">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="stat-icon-box stat-amber"><i class="bi bi-check-circle-fill"></i></div>
-                        <div>
-                            <div class="text-muted small fw-medium">Present Today</div>
-                            <h3 class="fw-bold mb-0">{{ present_today|default:0 }}</h3>
+                    <div class="d-flex align-items-center gap-2 gap-sm-3">
+                        <div class="stat-icon-box stat-green"><i class="bi bi-check-circle-fill"></i></div>
+                        <div class="min-w-0">
+                            <div class="small fw-medium text-truncate" style="color: var(--text-muted);">Present</div>
+                            <h3 class="fw-bold text-white mb-0">{{ present_today|default:0 }}</h3>
                         </div>
                     </div>
-                    <div class="small mt-3 text-success fw-medium">Live Today <i class="bi bi-broadcast ms-1"></i></div>
+                    <div class="small mt-2 mt-sm-3 text-success fw-medium">Marked Today</div>
                 </div>
             </div>
 
-            <div class="col-xl-3 col-sm-6">
+            <div class="col-6 col-xl-3">
                 <div class="stat-card">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="stat-icon-box stat-rose"><i class="bi bi-x-circle-fill"></i></div>
-                        <div>
-                            <div class="text-muted small fw-medium">Absent Today</div>
-                            <h3 class="fw-bold mb-0">{{ absent_today|default:0 }}</h3>
+                    <div class="d-flex align-items-center gap-2 gap-sm-3">
+                        <div class="stat-icon-box stat-red"><i class="bi bi-x-circle-fill"></i></div>
+                        <div class="min-w-0">
+                            <div class="small fw-medium text-truncate" style="color: var(--text-muted);">Absent</div>
+                            <h3 class="fw-bold text-white mb-0">{{ absent_today|default:0 }}</h3>
                         </div>
                     </div>
-                    <div class="small mt-3 text-danger fw-medium">Updated Today <i class="bi bi-clock ms-1"></i></div>
+                    <div class="small mt-2 mt-sm-3 text-danger fw-medium">Marked Today</div>
                 </div>
             </div>
         </section>
 
-        <!-- Row 1: Today's Attendance Chart + My Assigned Subjects -->
-        <section class="row g-4 mb-4">
-            <!-- Attendance Chart -->
-            <div class="col-lg-5">
+        <!-- Row 1: Attendance Overview Chart + My Assigned Subjects -->
+        <section class="row g-3 g-lg-4 mb-4">
+            <div class="col-12 col-lg-5">
                 <div class="panel-card d-flex flex-column">
                     <div class="d-flex justify-content-between align-items-center mb-3">
                         <div>
-                            <h5 class="fw-bold mb-0">Attendance Overview</h5>
-                            <small class="text-muted">Today's live breakdown</small>
+                            <h6 class="fw-bold text-white mb-0 fs-5">Attendance Overview</h6>
+                            <small style="color: var(--text-muted);">Today's live breakdown</small>
                         </div>
                         <span class="badge-soft-success"><i class="bi bi-broadcast me-1"></i>Live</span>
                     </div>
@@ -579,37 +668,37 @@
                     <div class="chart-container my-auto">
                         <canvas id="attendanceChart"></canvas>
                         <div class="chart-center-text">
-                            <div class="fw-bold fs-4 text-dark" id="attendancePercent">0%</div>
-                            <div class="small text-muted" style="font-size: 0.72rem;">Present</div>
+                            <div class="fw-bold fs-4 text-white" id="attendancePercent">0%</div>
+                            <div class="small" style="color: var(--text-muted); font-size: 0.72rem;">Present</div>
                         </div>
                     </div>
 
-                    <div class="d-flex justify-content-around pt-3 mt-2 border-top small">
+                    <div class="d-flex justify-content-around pt-3 mt-2 border-top border-secondary border-opacity-25 small">
                         <div class="text-center">
-                            <div class="text-muted">Present</div>
+                            <div style="color: var(--text-muted);">Present</div>
                             <div class="fw-bold text-success">{{ present_today|default:0 }}</div>
                         </div>
                         <div class="text-center">
-                            <div class="text-muted">Absent</div>
+                            <div style="color: var(--text-muted);">Absent</div>
                             <div class="fw-bold text-danger">{{ absent_today|default:0 }}</div>
                         </div>
                         <div class="text-center">
-                            <div class="text-muted">Total Marked</div>
-                            <div class="fw-bold text-dark" id="totalMarkedCount">0</div>
+                            <div style="color: var(--text-muted);">Total Marked</div>
+                            <div class="fw-bold text-white" id="totalMarkedCount">0</div>
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- My Assigned Subjects -->
-            <div class="col-lg-7">
+            <div class="col-12 col-lg-7">
                 <div class="panel-card">
                     <div class="d-flex justify-content-between align-items-center mb-3">
                         <div>
-                            <h5 class="fw-bold mb-0">My Assigned Subjects</h5>
-                            <small class="text-muted">Quick access to attendance &amp; marks</small>
+                            <h6 class="fw-bold text-white mb-0 fs-5">My Assigned Subjects</h6>
+                            <small style="color: var(--text-muted);">Quick access to attendance &amp; marks</small>
                         </div>
-                        <span class="small fw-semibold" style="color: var(--accent);">
+                        <span class="badge bg-primary bg-opacity-25 text-info border border-primary border-opacity-25">
                             {{ total_subjects|default:0 }} Total
                         </span>
                     </div>
@@ -617,31 +706,31 @@
                     <div class="scroll-box" id="subjectsList">
                         {% for sub in subjects %}
                         <div class="subject-row searchable-item">
-                            <div class="d-flex align-items-center gap-3">
+                            <div class="d-flex align-items-center gap-3 min-w-0">
                                 <div class="index-pill">
                                     {{ forloop.counter|stringformat:"02d" }}<br>
                                     <span style="font-weight:500; font-size:0.62rem;">SUB</span>
                                 </div>
-                                <div>
-                                    <div class="fw-bold" style="font-size: 0.92rem;">{{ sub.name }}</div>
-                                    <div class="text-muted" style="font-size: 0.78rem;">
-                                        <i class="bi bi-mortarboard me-1"></i>{{ sub.course.name|default:"No Course" }}
+                                <div class="min-w-0">
+                                    <div class="fw-bold text-white text-truncate" style="font-size: 0.92rem;">{{ sub.name }}</div>
+                                    <div class="text-truncate" style="color: var(--text-muted); font-size: 0.78rem;">
+                                        <i class="bi bi-mortarboard me-1 text-warning"></i>{{ sub.course.name|default:"No Course" }}
                                     </div>
                                 </div>
                             </div>
-                            <div class="d-flex gap-2">
+                            <div class="subject-actions d-flex gap-2 flex-shrink-0">
                                 <a href="{% url 'teacher_mark_attendance' %}?course={{ sub.course.id }}&subject={{ sub.id }}"
-                                   class="btn btn-sm btn-light border text-primary fw-semibold px-3" title="Mark Attendance">
-                                    <i class="bi bi-calendar-check me-1"></i><span class="d-none d-sm-inline">Attendance</span>
+                                   class="btn btn-sm btn-outline-info fw-semibold px-3">
+                                    <i class="bi bi-calendar-check me-1"></i>Attendance
                                 </a>
                                 <a href="{% url 'teacher_add_marks' %}?course={{ sub.course.id }}&subject={{ sub.id }}"
-                                   class="btn btn-sm btn-light border text-success fw-semibold px-3" title="Add Marks">
-                                    <i class="bi bi-pencil-square me-1"></i><span class="d-none d-sm-inline">Marks</span>
+                                   class="btn btn-sm btn-outline-success fw-semibold px-3">
+                                    <i class="bi bi-pencil-square me-1"></i>Marks
                                 </a>
                             </div>
                         </div>
                         {% empty %}
-                        <div class="text-center text-muted py-5">
+                        <div class="text-center py-5" style="color: var(--text-muted);">
                             <i class="bi bi-journal-x fs-1 d-block mb-2 opacity-50"></i>
                             No subjects assigned to you yet.
                         </div>
@@ -653,14 +742,14 @@
 
         <!-- Row 2: Recent Activity (Class-Wise Attendance Log) -->
         <section class="panel-card">
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-3">
                 <div>
-                    <h5 class="fw-bold mb-0">Recent Activity</h5>
-                    <small class="text-muted">Today's class-wise attendance records</small>
+                    <h6 class="fw-bold text-white mb-0 fs-5">Recent Activity</h6>
+                    <small style="color: var(--text-muted);">Today's class-wise attendance records</small>
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                    <form method="GET" class="m-0">
-                        <select name="course" class="form-select form-select-sm border bg-light" onchange="this.form.submit()" style="min-width: 150px;">
+                    <form method="GET" class="m-0 flex-grow-1 flex-sm-grow-0">
+                        <select name="course" class="form-select form-select-sm bg-dark border-secondary text-white" onchange="this.form.submit()" style="min-width: 150px;">
                             <option value="">All Classes</option>
                             {% for c in courses %}
                                 <option value="{{ c.id }}" {% if selected_course_id == c.id|stringformat:"s" %}selected{% endif %}>
@@ -669,33 +758,36 @@
                             {% endfor %}
                         </select>
                     </form>
-                    <a href="/attendance/" class="small fw-semibold text-decoration-none" style="color: var(--accent);">View All &rarr;</a>
+                    <a href="/attendance/" class="small fw-semibold text-info text-decoration-none text-nowrap">
+                        View All &rarr;
+                    </a>
                 </div>
             </div>
 
             <div class="scroll-box" id="activityList">
                 {% for class_name, records in grouped_attendance.items %}
                     <div class="searchable-group mb-3">
-                        <div class="small fw-bold text-uppercase text-muted py-2 px-3 rounded-3 mb-2" style="background: #f4f5fa;">
-                            <i class="bi bi-mortarboard me-1 text-primary"></i>{{ class_name }}
-                            <span class="float-end fw-medium text-muted">{{ records|length }} record(s)</span>
+                        <div class="small fw-bold text-uppercase py-2 px-3 rounded-3 mb-2 d-flex justify-content-between align-items-center"
+                             style="background: var(--bg-card-alt); color: #cbd5e1;">
+                            <span><i class="bi bi-mortarboard me-1 text-warning"></i>{{ class_name }}</span>
+                            <span class="fw-medium" style="color: var(--text-muted);">{{ records|length }} record(s)</span>
                         </div>
                         {% for rec in records %}
-                        <div class="activity-item searchable-item px-2">
-                            <div class="d-flex align-items-center gap-3">
+                        <div class="activity-item searchable-item">
+                            <div class="d-flex align-items-center gap-2 gap-sm-3 min-w-0">
                                 <div class="student-avatar">
                                     {{ rec.student.first_name|default:rec.student.username|slice:":1"|upper }}
                                 </div>
-                                <div>
-                                    <div class="fw-semibold" style="font-size: 0.9rem;">
+                                <div class="min-w-0">
+                                    <div class="fw-semibold text-white text-truncate" style="font-size: 0.9rem;">
                                         {{ rec.student.get_full_name|default:rec.student.username }}
                                     </div>
-                                    <div class="text-muted" style="font-size: 0.78rem;">
+                                    <div class="text-truncate" style="color: var(--text-muted); font-size: 0.78rem;">
                                         {{ rec.subject.name }} &bull; Lecture {{ rec.lecture }}
                                     </div>
                                 </div>
                             </div>
-                            <div class="text-end">
+                            <div class="text-end flex-shrink-0">
                                 {% if rec.status == 'present' %}
                                     <span class="badge-soft-success"><i class="bi bi-check-circle me-1"></i>Present</span>
                                 {% elif rec.status == 'absent' %}
@@ -703,15 +795,15 @@
                                 {% else %}
                                     <span class="badge-soft-warning"><i class="bi bi-clock me-1"></i>Late</span>
                                 {% endif %}
-                                <div class="text-muted mt-1" style="font-size: 0.7rem;">{{ today|date:"d M" }}</div>
+                                <div class="mt-1" style="color: var(--text-muted); font-size: 0.7rem;">{{ today|date:"d M" }}</div>
                             </div>
                         </div>
                         {% endfor %}
                     </div>
                 {% empty %}
-                    <div class="text-center text-muted py-5">
+                    <div class="text-center py-5" style="color: var(--text-muted);">
                         <i class="bi bi-calendar2-x fs-1 d-block mb-2 opacity-50"></i>
-                        No attendance marked today{% if selected_course %} for <strong>{{ selected_course.name }}</strong>{% endif %}.
+                        No attendance marked today{% if selected_course %} for <strong class="text-white">{{ selected_course.name }}</strong>{% endif %}.
                     </div>
                 {% endfor %}
             </div>
@@ -744,19 +836,22 @@
     function toggleMobileSidebar(show) {
         sidebar.classList.toggle('open', show);
         backdrop.classList.toggle('show', show);
+        document.body.style.overflow = show ? 'hidden' : '';
     }
     if (menuToggle) menuToggle.addEventListener('click', () => toggleMobileSidebar(true));
     if (closeSidebar) closeSidebar.addEventListener('click', () => toggleMobileSidebar(false));
     if (backdrop) backdrop.addEventListener('click', () => toggleMobileSidebar(false));
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') toggleMobileSidebar(false);
+    });
 
-    // 3. Smart Live Search (hides empty class groups too)
+    // 3. Smart Live Search
     const searchInput = document.getElementById('liveSearch');
     if (searchInput) {
         searchInput.addEventListener('input', function () {
             const query = this.value.toLowerCase().trim();
             document.querySelectorAll('.searchable-item').forEach(item => {
-                const match = item.textContent.toLowerCase().includes(query);
-                item.style.display = match ? '' : 'none';
+                item.style.display = item.textContent.toLowerCase().includes(query) ? '' : 'none';
             });
             document.querySelectorAll('.searchable-group').forEach(group => {
                 const visibleItems = group.querySelectorAll('.searchable-item:not([style*="display: none"])').length;
@@ -765,7 +860,7 @@
         });
     }
 
-    // 4. Today's Attendance Doughnut Chart (Chart.js)
+    // 4. Today's Attendance Doughnut Chart
     const presentCount = Number("{{ present_today|default:'0' }}");
     const absentCount = Number("{{ absent_today|default:'0' }}");
     const totalMarked = presentCount + absentCount;
@@ -781,8 +876,8 @@
             labels: totalMarked > 0 ? ['Present', 'Absent'] : ['No Data Yet'],
             datasets: [{
                 data: totalMarked > 0 ? [presentCount, absentCount] : [1],
-                backgroundColor: totalMarked > 0 ? ['#16a34a', '#ef4444'] : ['#e5e7eb'],
-                borderColor: '#ffffff',
+                backgroundColor: totalMarked > 0 ? ['#22c55e', '#ef4444'] : ['#2d3748'],
+                borderColor: '#161b26',
                 borderWidth: 3,
                 hoverOffset: 4
             }]
@@ -795,8 +890,8 @@
                 legend: {
                     position: 'bottom',
                     labels: {
-                        color: '#4b5563',
-                        padding: 16,
+                        color: '#cbd5e1',
+                        padding: 14,
                         boxWidth: 12,
                         font: { family: 'Inter', size: 12, weight: '500' }
                     }

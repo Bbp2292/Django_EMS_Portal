@@ -33,8 +33,16 @@
     .student-row {
         transition: background-color 0.15s ease;
     }
-    .student-row.is-absent {
+    .student-row.is-absent,
+    .mobile-att-card.is-absent {
         background-color: rgba(220, 53, 69, 0.08) !important;
+        border-color: rgba(220, 53, 69, 0.35) !important;
+    }
+    .mobile-att-card {
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        border-radius: 12px;
+        transition: all 0.15s ease;
     }
     .avatar-circle {
         width: 36px;
@@ -48,34 +56,51 @@
         font-size: 0.85rem;
         color: #fff;
         text-transform: uppercase;
+        flex-shrink: 0;
     }
     .sticky-save-bar {
         position: sticky;
-        bottom: 12px;
+        bottom: 10px;
         z-index: 1020;
         background: rgba(20, 24, 31, 0.96);
         backdrop-filter: blur(8px);
         border: 1px solid #2b3340;
         border-radius: 12px;
     }
+    @media (max-width: 575.98px) {
+        .sticky-save-bar {
+            flex-direction: column;
+            align-items: stretch !important;
+            text-align: center;
+        }
+        .sticky-save-bar .btn {
+            width: 100%;
+        }
+        .quick-toggle-btns {
+            width: 100%;
+        }
+        .quick-toggle-btns .btn {
+            flex: 1;
+        }
+    }
 </style>
 
 <!-- Page Header -->
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+<div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-3 mb-md-4">
     <div>
-        <h3 class="fw-bold text-white mb-1">
+        <h3 class="fw-bold text-white mb-1 fs-4 fs-md-3">
             <i class="bi bi-calendar2-check-fill text-success me-2"></i>Mark Attendance
         </h3>
-        <p class="text-secondary small mb-0">Lecture & subject-wise daily student attendance register</p>
+        <p class="text-secondary small mb-0">Lecture &amp; subject-wise daily student attendance register</p>
     </div>
-    <a href="{% url 'teacher_dashboard' %}" class="btn btn-outline-light btn-sm px-3">
+    <a href="{% url 'teacher_dashboard' %}" class="btn btn-outline-light btn-sm px-3 align-self-start align-self-sm-auto">
         <i class="bi bi-arrow-left me-1"></i>Dashboard
     </a>
 </div>
 
 <!-- Filter Bar -->
-<div class="att-card p-3 mb-4 shadow-sm">
-    <form method="GET" class="row g-3 align-items-end">
+<div class="att-card p-3 mb-3 mb-md-4 shadow-sm">
+    <form method="GET" class="row g-2 g-sm-3 align-items-end">
         <div class="col-12 col-sm-6 col-lg-3">
             <label class="form-label small text-secondary fw-semibold mb-1">
                 <i class="bi bi-building me-1"></i>Class / Course
@@ -106,7 +131,7 @@
             </select>
         </div>
 
-        <div class="col-6 col-sm-6 col-lg-3">
+        <div class="col-6 col-lg-3">
             <label class="form-label small text-secondary fw-semibold mb-1">
                 <i class="bi bi-clock-history me-1"></i>Lecture
             </label>
@@ -120,7 +145,7 @@
             </select>
         </div>
 
-        <div class="col-6 col-sm-6 col-lg-3">
+        <div class="col-6 col-lg-3">
             <label class="form-label small text-secondary fw-semibold mb-1">
                 <i class="bi bi-calendar3 me-1"></i>Date
             </label>
@@ -131,36 +156,36 @@
 </div>
 
 {% if selected_subject %}
-<!-- Live Summary Stats -->
-<div class="row g-3 mb-4">
+<!-- Live Summary Stats (2x2 on mobile, 4 in row on md+) -->
+<div class="row g-2 g-sm-3 mb-3 mb-md-4">
     <div class="col-6 col-md-3">
-        <div class="stat-box p-3 text-center">
+        <div class="stat-box p-2 p-sm-3 text-center">
             <div class="small text-secondary mb-1">Total Students</div>
             <div class="fs-4 fw-bold text-white" id="total-count">{{ student_list|length }}</div>
         </div>
     </div>
     <div class="col-6 col-md-3">
-        <div class="stat-box p-3 text-center">
+        <div class="stat-box p-2 p-sm-3 text-center">
             <div class="small text-success mb-1"><i class="bi bi-check-circle me-1"></i>Present</div>
             <div class="fs-4 fw-bold text-success" id="p-count">{{ present_count }}</div>
         </div>
     </div>
     <div class="col-6 col-md-3">
-        <div class="stat-box p-3 text-center">
+        <div class="stat-box p-2 p-sm-3 text-center">
             <div class="small text-danger mb-1"><i class="bi bi-x-circle me-1"></i>Absent</div>
             <div class="fs-4 fw-bold text-danger" id="a-count">{{ absent_count }}</div>
         </div>
     </div>
     <div class="col-6 col-md-3">
-        <div class="stat-box p-3 text-center">
+        <div class="stat-box p-2 p-sm-3 text-center">
             <div class="small text-info mb-1"><i class="bi bi-graph-up me-1"></i>Attendance %</div>
             <div class="fs-4 fw-bold text-info" id="pct-count">0%</div>
         </div>
     </div>
 </div>
 
-<!-- Info & Quick Actions -->
-<form method="POST">
+<!-- Attendance Form -->
+<form method="POST" id="attendanceForm">
     {% csrf_token %}
     <input type="hidden" name="course" value="{{ selected_course.id }}">
     <input type="hidden" name="subject" value="{{ selected_subject.id }}">
@@ -168,8 +193,8 @@
     <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
 
     <div class="att-card overflow-hidden shadow-sm mb-3">
-        <div class="p-3 border-bottom border-secondary d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <div class="d-flex align-items-center flex-wrap gap-2">
+        <div class="p-3 border-bottom border-secondary d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+            <div class="d-flex align-items-center flex-wrap gap-1 gap-sm-2">
                 <span class="badge bg-primary px-2 py-1">{{ selected_course.name }}</span>
                 <span class="badge bg-info text-dark px-2 py-1">{{ selected_subject.name }}</span>
                 <span class="badge bg-warning text-dark px-2 py-1">Lecture {{ selected_lecture }}</span>
@@ -178,7 +203,7 @@
                     {% if selected_subject.teacher %}{{ selected_subject.teacher.get_full_name|default:selected_subject.teacher.username }}{% else %}Unassigned{% endif %}
                 </span>
             </div>
-            <div class="d-flex gap-2">
+            <div class="d-flex gap-2 quick-toggle-btns">
                 <button type="button" class="btn btn-sm btn-outline-success" onclick="toggleAll(true)">
                     <i class="bi bi-check-all me-1"></i>All Present
                 </button>
@@ -188,63 +213,93 @@
             </div>
         </div>
 
-        <div class="table-responsive">
+        <!-- Desktop Table -->
+        <div class="table-responsive d-none d-md-block">
             <table class="table table-dark table-hover align-middle mb-0">
                 <thead style="background-color: #1c222b;">
                     <tr class="text-secondary small text-uppercase">
                         <th class="ps-4" style="width: 60px;">#</th>
                         <th>Student</th>
-                        <th class="d-none d-sm-table-cell">Username</th>
+                        <th>Username</th>
                         <th class="text-center" style="width: 140px;">Status</th>
                         <th class="text-center pe-4" style="width: 110px;">Present (✓)</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for item in student_list %}
-                    <tr class="student-row {% if not item.is_present %}is-absent{% endif %}" id="row_{{ item.user.id }}">
+                    <tr class="student-row {% if not item.is_present %}is-absent{% endif %}" id="row_d_{{ item.user.id }}">
                         <td class="ps-4 text-secondary fw-semibold">{{ forloop.counter }}</td>
                         <td>
                             <div class="d-flex align-items-center gap-2">
                                 <span class="avatar-circle">{{ item.user.username|slice:":1" }}</span>
-                                <div>
-                                    <div class="fw-semibold text-white">
-                                        {{ item.user.get_full_name|default:item.user.username }}
-                                    </div>
-                                    <div class="text-secondary small d-sm-none">{{ item.user.username }}</div>
+                                <div class="fw-semibold text-white">
+                                    {{ item.user.get_full_name|default:item.user.username }}
                                 </div>
                             </div>
                         </td>
-                        <td class="text-secondary small d-none d-sm-table-cell">{{ item.user.username }}</td>
+                        <td class="text-secondary small">{{ item.user.username }}</td>
                         <td class="text-center">
-                            <span id="badge_{{ item.user.id }}"
-                                  class="badge rounded-pill {% if item.is_present %}bg-success-subtle text-success border border-success{% else %}bg-danger-subtle text-danger border border-danger{% endif %} px-3 py-1">
+                            <span class="badge rounded-pill status-badge-{{ item.user.id }} {% if item.is_present %}bg-success-subtle text-success border border-success{% else %}bg-danger-subtle text-danger border border-danger{% endif %} px-3 py-1">
                                 {% if item.is_present %}Present{% else %}Absent{% endif %}
                             </span>
                         </td>
                         <td class="text-center pe-4">
                             <input type="checkbox"
                                    name="status_{{ item.user.id }}"
-                                   class="form-check-input att-checkbox"
+                                   class="form-check-input att-checkbox desktop-cb"
                                    data-id="{{ item.user.id }}"
                                    {% if item.is_present %}checked{% endif %}
-                                   onchange="updateRow(this)">
+                                   onchange="syncAndUpdate(this)">
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
                         <td colspan="5" class="text-center py-5 text-secondary">
                             <i class="bi bi-people fs-1 d-block mb-2 opacity-50"></i>
-                            Is class (<strong>{{ selected_course.name }}</strong>) me koi student nahi mila.
+                            No students found in <strong>{{ selected_course.name }}</strong>.
                         </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+
+        <!-- Mobile Card List -->
+        <div class="d-md-none p-3 d-grid gap-2">
+            {% for item in student_list %}
+            <div class="mobile-att-card p-3 d-flex justify-content-between align-items-center gap-2 {% if not item.is_present %}is-absent{% endif %}" id="row_m_{{ item.user.id }}">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <span class="avatar-circle">{{ item.user.username|slice:":1" }}</span>
+                    <div class="min-w-0">
+                        <div class="fw-semibold text-white text-truncate">
+                            {{ forloop.counter }}. {{ item.user.get_full_name|default:item.user.username }}
+                        </div>
+                        <div class="d-flex align-items-center gap-2 mt-1">
+                            <span class="text-secondary small text-truncate">@{{ item.user.username }}</span>
+                            <span class="badge rounded-pill status-badge-{{ item.user.id }} {% if item.is_present %}bg-success-subtle text-success border border-success{% else %}bg-danger-subtle text-danger border border-danger{% endif %} px-2 py-0" style="font-size: 0.68rem;">
+                                {% if item.is_present %}Present{% else %}Absent{% endif %}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <input type="checkbox"
+                       name="status_{{ item.user.id }}"
+                       class="form-check-input att-checkbox mobile-cb flex-shrink-0 m-0"
+                       data-id="{{ item.user.id }}"
+                       {% if item.is_present %}checked{% endif %}
+                       onchange="syncAndUpdate(this)">
+            </div>
+            {% empty %}
+            <div class="text-center py-4 text-secondary small">
+                <i class="bi bi-people fs-2 d-block mb-2 opacity-50"></i>
+                No students found in <strong>{{ selected_course.name }}</strong>.
+            </div>
+            {% endfor %}
+        </div>
     </div>
 
     <!-- Sticky Save Bar -->
-    <div class="sticky-save-bar p-3 d-flex justify-content-between align-items-center flex-wrap gap-2 shadow">
+    <div class="sticky-save-bar p-3 d-flex justify-content-between align-items-center gap-2 shadow">
         <span class="small text-secondary">
             <i class="bi bi-info-circle me-1 text-info"></i>
             Tick (<strong class="text-success">✓</strong>) = Present &nbsp;|&nbsp; Untick = Absent
@@ -256,32 +311,62 @@
 </form>
 
 <script>
-    function updateRow(cb) {
+    // Enable only active viewport checkboxes so duplicate names are never submitted
+    function syncActiveCheckboxes() {
+        const isMobile = window.innerWidth < 768;
+        document.querySelectorAll('.desktop-cb').forEach(cb => cb.disabled = isMobile);
+        document.querySelectorAll('.mobile-cb').forEach(cb => cb.disabled = !isMobile);
+    }
+
+    function syncAndUpdate(cb) {
         const id = cb.dataset.id;
-        const row = document.getElementById('row_' + id);
-        const badge = document.getElementById('badge_' + id);
-        if (cb.checked) {
-            row.classList.remove('is-absent');
-            badge.className = 'badge rounded-pill bg-success-subtle text-success border border-success px-3 py-1';
-            badge.textContent = 'Present';
-        } else {
-            row.classList.add('is-absent');
-            badge.className = 'badge rounded-pill bg-danger-subtle text-danger border border-danger px-3 py-1';
-            badge.textContent = 'Absent';
-        }
+        const isChecked = cb.checked;
+
+        document.querySelectorAll(`.att-checkbox[data-id="${id}"]`).forEach(el => {
+            el.checked = isChecked;
+        });
+        updateRowUI(id, isChecked);
         updateCounts();
     }
 
+    function updateRowUI(id, isChecked) {
+        const rowD = document.getElementById('row_d_' + id);
+        const rowM = document.getElementById('row_m_' + id);
+        const badges = document.querySelectorAll('.status-badge-' + id);
+
+        if (isChecked) {
+            if (rowD) rowD.classList.remove('is-absent');
+            if (rowM) rowM.classList.remove('is-absent');
+            badges.forEach(b => {
+                b.className = `badge rounded-pill status-badge-${id} bg-success-subtle text-success border border-success px-2 px-md-3 py-md-1`;
+                b.textContent = 'Present';
+            });
+        } else {
+            if (rowD) rowD.classList.add('is-absent');
+            if (rowM) rowM.classList.add('is-absent');
+            badges.forEach(b => {
+                b.className = `badge rounded-pill status-badge-${id} bg-danger-subtle text-danger border border-danger px-2 px-md-3 py-md-1`;
+                b.textContent = 'Absent';
+            });
+        }
+    }
+
     function toggleAll(state) {
-        document.querySelectorAll('.att-checkbox').forEach(cb => {
-            cb.checked = state;
-            updateRow(cb);
+        const seen = new Set();
+        document.querySelectorAll('.desktop-cb').forEach(cb => {
+            const id = cb.dataset.id;
+            if (!seen.has(id)) {
+                seen.add(id);
+                document.querySelectorAll(`.att-checkbox[data-id="${id}"]`).forEach(el => el.checked = state);
+                updateRowUI(id, state);
+            }
         });
+        updateCounts();
     }
 
     function updateCounts() {
-        const all = document.querySelectorAll('.att-checkbox').length;
-        const present = document.querySelectorAll('.att-checkbox:checked').length;
+        const all = document.querySelectorAll('.desktop-cb').length;
+        const present = document.querySelectorAll('.desktop-cb:checked').length;
         const absent = all - present;
         const pct = all > 0 ? Math.round((present / all) * 100) : 0;
 
@@ -290,11 +375,15 @@
         document.getElementById('pct-count').textContent = pct + '%';
     }
 
+    syncActiveCheckboxes();
+    window.addEventListener('resize', syncActiveCheckboxes);
+    document.getElementById('attendanceForm')?.addEventListener('submit', syncActiveCheckboxes);
     updateCounts();
 </script>
 {% else %}
 <div class="att-card p-4 text-center text-warning">
     <i class="bi bi-exclamation-triangle-fill fs-2 d-block mb-2"></i>
-     No subjects found for this class. Please ask the Admin to add a subject for this class first.</div>
+    No subjects found for this class. Please ask the Admin to add a subject for this class first.
+</div>
 {% endif %}
 {% endblock %}
