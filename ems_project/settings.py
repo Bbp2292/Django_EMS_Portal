@@ -134,12 +134,11 @@ USE_TZ = True
 # ==============================================================================
 # 6. STATIC & MEDIA FILES
 # ==============================================================================
-STATIC_URL = '/static/'
-STATICFILES_DIRS = [BASE_DIR / 'static']
+STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
-
+# Agar 'static' folder nahi hai to warning hatane ke liye sirf tab add karo jab folder exist kare:
+STATICFILES_DIRS = [BASE_DIR / 'static'] if (BASE_DIR / 'static').exists() else []
 # ==============================================================================
 # 7. EMAIL (Django 6.1+ MAILERS)
 # ==============================================================================
