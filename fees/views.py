@@ -1,29 +1,34 @@
 import csv
+
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.core.mail import EmailMultiAlternatives, get_connection
+from django.core.validators import validate_email
 from django.db.models import Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+
 from academics.models import Course
+from accounts.models import User
+from accounts.views import get_role, scope_queryset
 from .forms import FeePaymentForm
 from .models import FeePayment
-from django.core.mail import send_mail
-from django.conf import settings
-from django.core.mail import EmailMultiAlternatives, get_connection
-from django.core.exceptions import ValidationError
-from django.core.validators import validate_email
+
 
 @login_required
 def fees_list(request):
     user = request.user
-    is_staff_role = getattr(user, 'role', '') in ('admin', 'teacher') or user.is_superuser
+    is_staff_role = get_role(user) in ('admin', 'teacher') or user.is_superuser
 
     if is_staff_role:
-        fees_qs = FeePayment.objects.select_related('student', 'course').all()
+        fees_qs = scope_queryset(FeePayment.objects.all(), user).select_related('student', 'course')
     else:
         fees_qs = FeePayment.objects.select_related('student', 'course').filter(student=user)
 
-    courses = Course.objects.all().order_by('name')
+    courses = scope_queryset(Course.objects.all(), user).order_by('name')
+    inst_students = scope_queryset(User.objects.filter(role__iexact='student'), user).order_by('first_name', 'username')
 
     # Search, Class & Status Filter
     search_query = request.GET.get('q', '').strip()
@@ -68,10 +73,16 @@ def fees_list(request):
     # Add New Fee Payment (Admin / Teacher only)
     if request.method == 'POST' and is_staff_role:
         form = FeePaymentForm(request.POST)
+        if 'student' in form.fields:
+            form.fields['student'].queryset = inst_students
+        if 'course' in form.fields:
+            form.fields['course'].queryset = courses
+
         if form.is_valid():
             fee = form.save(commit=False)
             if not fee.course and getattr(fee.student, 'course', None):
                 fee.course = fee.student.course
+            fee.institution = getattr(user, 'institution', None)
             fee.save()
             messages.success(request, f'Fee record added for {fee.student.username}.')
             return redirect('fees_list')
@@ -79,6 +90,10 @@ def fees_list(request):
             messages.error(request, 'Please fix the errors in the form.')
     else:
         form = FeePaymentForm()
+        if 'student' in form.fields:
+            form.fields['student'].queryset = inst_students
+        if 'course' in form.fields:
+            form.fields['course'].queryset = courses
 
     # Summary KPIs
     total_paid = fees_qs.filter(status='paid').aggregate(total=Sum('amount'))['total'] or 0
@@ -101,14 +116,15 @@ def fees_list(request):
 
 @login_required
 def toggle_fee_status(request, fee_id):
-    if getattr(request.user, 'role', '') not in ('admin', 'teacher') and not request.user.is_superuser:
+    if get_role(request.user) not in ('admin', 'teacher') and not request.user.is_superuser:
         return redirect('fees_list')
 
-    fee = get_object_or_404(FeePayment, id=fee_id)
+    fee = get_object_or_404(scope_queryset(FeePayment.objects.all(), request.user), id=fee_id)
     fee.status = 'paid' if fee.status != 'paid' else 'pending'
     fee.save()
     messages.success(request, f'{fee.student.username} status updated to {fee.status.capitalize()}.')
     return redirect('fees_list')
+
 
 @login_required
 def send_fee_reminder_emails(request):
@@ -116,20 +132,18 @@ def send_fee_reminder_emails(request):
         return redirect(request.META.get('HTTP_REFERER') or 'teacher_dashboard')
 
     user = request.user
-    role = (getattr(user, 'role', '') or '').strip().lower()
+    role = get_role(user)
     if not (user.is_superuser or role in ['admin', 'teacher']):
         messages.error(request, 'You do not have permission to send fee emails.')
         return redirect('teacher_dashboard')
 
-    # Always use authenticated sender email from settings.py
     sender_email = (settings.DEFAULT_FROM_EMAIL or '').strip()
     if not sender_email:
         messages.error(request, 'DEFAULT_FROM_EMAIL is empty in settings.py.')
         return redirect(request.META.get('HTTP_REFERER') or 'teacher_dashboard')
 
     pending_fees = (
-        FeePayment.objects
-        .filter(status__iexact='pending')
+        scope_queryset(FeePayment.objects.filter(status__iexact='pending'), user)
         .select_related('student')
     )
 
@@ -141,6 +155,7 @@ def send_fee_reminder_emails(request):
         messages.info(request, 'No pending fee records found.')
         return redirect(request.META.get('HTTP_REFERER') or 'teacher_dashboard')
 
+    inst_name = user.institution.name if getattr(user, 'institution', None) else 'EMS Portal'
     emails_to_send = []
     skipped_count = 0
 
@@ -148,12 +163,10 @@ def send_fee_reminder_emails(request):
         student = fee.student
         student_email = (getattr(student, 'email', '') or '').strip()
 
-        # Skip if no student or email is empty
         if not student or not student_email:
             skipped_count += 1
             continue
 
-        # Validate email format; skip if invalid
         try:
             validate_email(student_email)
         except ValidationError:
@@ -161,7 +174,7 @@ def send_fee_reminder_emails(request):
             continue
 
         student_name = student.get_full_name() or student.username
-        subject = f'Fee Payment Reminder: ₹{fee.amount} Pending | EMS Portal'
+        subject = f'Fee Payment Reminder: ₹{fee.amount} Pending | {inst_name}'
         text_body = (
             f'Dear {student_name},\n\n'
             f'This is a reminder that your fee payment is currently pending.\n\n'
@@ -171,7 +184,7 @@ def send_fee_reminder_emails(request):
             f'Please clear the pending amount at your earliest convenience.\n\n'
             f'Best regards,\n'
             f'{user.get_full_name() or user.username}\n'
-            f'EMS Portal'
+            f'{inst_name}'
         )
 
         msg = EmailMultiAlternatives(

@@ -12,10 +12,10 @@ class Exam(models.Model):
     )
     date = models.DateField()
     total_marks = models.PositiveIntegerField(default=100)
+    institution = models.ForeignKey('accounts.Institution', on_delete=models.CASCADE, null=True, blank=True)
 
     def __str__(self):
         return f"{self.name} - {self.course.name}"
-
 
 class Marks(models.Model):
     exam = models.ForeignKey(
@@ -35,7 +35,7 @@ class Marks(models.Model):
         related_name='marks'
     )
     marks_obtained = models.DecimalField(max_digits=5, decimal_places=2)
-
+    institution = models.ForeignKey('accounts.Institution', on_delete=models.CASCADE, null=True, blank=True)
     class Meta:
         unique_together = ('exam', 'subject', 'student')
 
@@ -57,3 +57,5 @@ class Marks(models.Model):
 
     def __str__(self):
         return f"{self.student.username} - {self.subject.name}: {self.marks_obtained}/{self.exam.total_marks}"
+
+    

@@ -42,7 +42,7 @@ class FeePayment(models.Model):
     transaction_id = models.CharField(max_length=100, blank=True, null=True)
     date = models.DateField(default=timezone.now)
     remarks = models.TextField(blank=True, null=True)
-
+    institution = models.ForeignKey('accounts.Institution', on_delete=models.CASCADE, null=True, blank=True)
     class Meta:
         ordering = ['-date', '-id']
 

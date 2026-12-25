@@ -47,6 +47,9 @@
                     <a href="{% url 'login' %}" class="btn btn-light btn-lg text-primary fw-semibold px-4">
                         <i class="bi bi-box-arrow-in-right me-1"></i> Sign In to Portal
                     </a>
+                    <a href="{% url 'register_institution' %}" class="btn btn-warning btn-lg text-dark fw-semibold px-4">
+                        <i class="bi bi-building-add me-1"></i> Create Admin Account
+                    </a>
                 {% endif %}
                 <a href="#roles" class="btn btn-outline-light btn-lg px-4">
                     Explore Portals
@@ -97,11 +100,18 @@
         <!-- Admin -->
         <div class="col-md-4 col-12">
             <div class="card border-secondary bg-dark h-100 hover-card rounded-4">
-                <div class="card-body text-center p-4">
-                    <div class="text-primary mb-2"><i class="bi bi-person-gear display-6"></i></div>
-                    <h5 class="fw-bold text-white">Admin</h5>
-                    <p class="small text-secondary mb-3">Manage users, classes, courses, fees & live analytics.</p>
-                    <a href="{% url 'login' %}" class="btn btn-outline-primary btn-sm w-100">Admin Login</a>
+                <div class="card-body text-center p-4 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="text-primary mb-2"><i class="bi bi-person-gear display-6"></i></div>
+                        <h5 class="fw-bold text-white">Admin</h5>
+                        <p class="small text-secondary mb-3">Register your School/College and manage users, classes, courses & fees.</p>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <a href="{% url 'login' %}" class="btn btn-outline-primary btn-sm w-100">Admin Login</a>
+                        <a href="{% url 'register_institution' %}" class="btn btn-primary btn-sm w-100 fw-semibold">
+                            <i class="bi bi-building-add me-1"></i> Create Admin Account
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>
@@ -109,10 +119,12 @@
         <!-- Teacher -->
         <div class="col-md-4 col-12">
             <div class="card border-secondary bg-dark h-100 hover-card rounded-4">
-                <div class="card-body text-center p-4">
-                    <div class="text-success mb-2"><i class="bi bi-person-workspace display-6"></i></div>
-                    <h5 class="fw-bold text-white">Teacher</h5>
-                    <p class="small text-secondary mb-3">Take daily attendance, manage subjects & enter exam marks.</p>
+                <div class="card-body text-center p-4 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="text-success mb-2"><i class="bi bi-person-workspace display-6"></i></div>
+                        <h5 class="fw-bold text-white">Teacher</h5>
+                        <p class="small text-secondary mb-3">Take daily attendance, manage subjects & enter exam marks.</p>
+                    </div>
                     <a href="{% url 'login' %}" class="btn btn-outline-success btn-sm w-100">Teacher Login</a>
                 </div>
             </div>
@@ -121,10 +133,12 @@
         <!-- Student -->
         <div class="col-md-4 col-12">
             <div class="card border-secondary bg-dark h-100 hover-card rounded-4">
-                <div class="card-body text-center p-4">
-                    <div class="text-warning mb-2"><i class="bi bi-backpack display-6"></i></div>
-                    <h5 class="fw-bold text-white">Student</h5>
-                    <p class="small text-secondary mb-3">Check attendance records, courses, marks & report cards.</p>
+                <div class="card-body text-center p-4 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="text-warning mb-2"><i class="bi bi-backpack display-6"></i></div>
+                        <h5 class="fw-bold text-white">Student</h5>
+                        <p class="small text-secondary mb-3">Check attendance records, courses, marks & report cards.</p>
+                    </div>
                     <a href="{% url 'login' %}" class="btn btn-outline-warning btn-sm w-100">Student Login</a>
                 </div>
             </div>

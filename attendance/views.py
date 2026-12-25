@@ -1,29 +1,36 @@
-import json
 import csv
+import json
 from collections import defaultdict
 from datetime import date, timedelta
-from django.shortcuts import render
+
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import HttpResponse
-from .models import Attendance
+from django.shortcuts import render
+
 from academics.models import Course, Subject
+from accounts.views import get_role, scope_queryset
+from .models import Attendance
 
 
 @login_required
 def attendance_list(request):
-    # Role ke hisaab se records
-    if request.user.role == 'student':
+    # Role + Institution ke hisaab se records
+    if get_role(request.user) == 'student':
         base_records = Attendance.objects.filter(student=request.user).select_related(
             'student', 'subject', 'subject__course'
         )
     else:
-        base_records = Attendance.objects.select_related(
+        base_records = scope_queryset(Attendance.objects.all(), request.user).select_related(
             'student', 'subject', 'subject__course'
-        ).all()
+        )
 
-    courses = Course.objects.all().order_by('name')
-    subjects = Subject.objects.select_related('course').all().order_by('name')
+    courses = scope_queryset(Course.objects.all(), request.user).order_by('name')
+    subjects = (
+        scope_queryset(Subject.objects.all(), request.user)
+        .select_related('course')
+        .order_by('name')
+    )
 
     # URL se filter values lo
     search_query = request.GET.get('q', '').strip()
@@ -79,7 +86,7 @@ def attendance_list(request):
         export_records = records.order_by('-date', 'lecture', 'student__username')
 
         if selected_course:
-            c_obj = Course.objects.filter(id=selected_course).first()
+            c_obj = courses.filter(id=selected_course).first()
             class_slug = c_obj.name.replace(' ', '_') if c_obj else 'class'
         else:
             class_slug = 'all_classes'

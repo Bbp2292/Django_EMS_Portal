@@ -26,14 +26,14 @@ SECRET_KEY = os.getenv('SECRET_KEY', 'change-me-in-env')
 DEBUG = os.getenv('DEBUG', 'False').strip().lower() == 'true'
 
 ALLOWED_HOSTS = [
-    h.strip()
-    for h in os.getenv('ALLOWED_HOSTS', '127.0.0.1,localhost').split(',')
-    if h.strip()
+    host.strip()
+    for host in os.getenv('ALLOWED_HOSTS', '127.0.0.1,localhost').split(',')
+    if host.strip()
 ]
 
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
-    for origin in os.getenv('CSRF_TRUSTED_ORIGINS', 'http://127.0.0.1:8000,http://localhost:8000').split(',')
+    for origin in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',')
     if origin.strip()
 ]
 

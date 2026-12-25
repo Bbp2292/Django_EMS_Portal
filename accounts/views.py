@@ -3,20 +3,21 @@ import io
 import json
 from collections import defaultdict
 from datetime import date, datetime
-from django.utils import timezone
+from django.db import IntegrityError
 import openpyxl
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
-from django.shortcuts import get_object_or_404, redirect, render
-
 from django.db.models import Sum
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+
 from academics.models import Course, Subject
 from attendance.models import Attendance
 from exams.models import Exam, Marks
 from fees.models import FeePayment
-from .models import User
+from .models import Institution, User
 
 
 # ==========================================
@@ -27,9 +28,31 @@ def get_role(user):
     return (getattr(user, 'role', '') or '').strip().lower()
 
 
+def has_field(model, field_name):
+    return any(f.name == field_name for f in model._meta.get_fields())
+
+
+def scope_queryset(qs, user):
+    """Logged-in user ke institution ka hi data return karega (Superuser bina institution ke sab dekh sakta hai)."""
+    inst = getattr(user, 'institution', None)
+    if not inst:
+        if user.is_superuser or get_role(user) == 'superadmin':
+            return qs
+        return qs.none()
+
+    model = qs.model
+    if has_field(model, 'institution'):
+        return qs.filter(institution=inst)
+    if has_field(model, 'student'):
+        return qs.filter(student__institution=inst)
+    if has_field(model, 'course') and has_field(Course, 'institution'):
+        return qs.filter(course__institution=inst)
+    return qs
+
+
 def redirect_by_role(user):
     role = get_role(user)
-    if user.is_superuser or role == 'admin':
+    if user.is_superuser or role in ('superadmin', 'admin'):
         return redirect('admin_dashboard')
     elif role == 'teacher':
         return redirect('teacher_dashboard')
@@ -46,12 +69,59 @@ def redirect_by_role(user):
 
 def home(request):
     context = {
+        'total_institutions': Institution.objects.count(),
         'total_students': User.objects.filter(role__iexact='student').count(),
         'total_teachers': User.objects.filter(role__iexact='teacher').count(),
         'total_courses': Course.objects.count(),
         'total_subjects': Subject.objects.count(),
     }
     return render(request, 'accounts/home.html', context)
+
+
+def register_institution(request):
+    """Naya School/College aur uska pehla Admin create karna."""
+    if request.method == 'POST':
+        inst_name = request.POST.get('inst_name', '').strip()
+        inst_type = request.POST.get('inst_type', 'school').strip().lower()
+        inst_code = request.POST.get('inst_code', '').strip().upper()
+        address = request.POST.get('address', '').strip()
+        username = request.POST.get('username', '').strip()
+        first_name = request.POST.get('first_name', '').strip()
+        last_name = request.POST.get('last_name', '').strip()
+        email = request.POST.get('email', '').strip()
+        password = request.POST.get('password', '')
+
+        if not inst_name or not inst_code or not username or not password:
+            messages.error(request, 'Saari required fields fill karein.')
+            return redirect('register_institution')
+
+        if Institution.objects.filter(code__iexact=inst_code).exists():
+            messages.error(request, 'Yeh Institution Code pehle se registered hai.')
+            return redirect('register_institution')
+
+        if User.objects.filter(username__iexact=username).exists():
+            messages.error(request, 'Yeh username pehle se use ho chuka hai.')
+            return redirect('register_institution')
+
+        institution = Institution.objects.create(
+            name=inst_name,
+            institution_type=inst_type if inst_type in ('school', 'college') else 'school',
+            code=inst_code,
+            address=address,
+        )
+        User.objects.create_user(
+            username=username,
+            first_name=first_name,
+            last_name=last_name,
+            email=email,
+            password=password,
+            role='admin',
+            institution=institution,
+        )
+        messages.success(request, f'{inst_name} aur uska Admin account create ho gaya! Ab login karo.')
+        return redirect('login')
+
+    return render(request, 'accounts/register_institution.html')
 
 
 def login_view(request):
@@ -75,7 +145,6 @@ def login_view(request):
                     messages.success(request, f'Welcome Parent of {user.get_full_name() or user.username}!')
                     return redirect('parent_dashboard')
 
-            # Agar alag parent account banaya hai to usse bhi allow karo
             parent_user = authenticate(request, username=username, password=password)
             if parent_user is not None and get_role(parent_user) == 'parent':
                 login(request, parent_user)
@@ -97,73 +166,213 @@ def login_view(request):
         return redirect_by_role(request.user)
 
     return render(request, 'accounts/login.html', {'selected_role': 'student'})
+
+
 def logout_view(request):
-      logout(request)
-      request.session.pop('parent_student_id', None)
-      messages.info(request, 'You have been logged out.')
-      return redirect('login')
-
+    logout(request)
+    request.session.pop('parent_student_id', None)
+    messages.info(request, 'You have been logged out.')
+    return redirect('login')
 
 
 # ==========================================
-# ROLE-BASED DASHBOARDS
+# ROLE-BASED DASHBOARDS & MULTI-ADMIN ACTIONS
 # ==========================================
-
 
 @login_required
 def admin_dashboard(request):
-    if not request.user.is_superuser and get_role(request.user) != 'admin':
+    if not request.user.is_superuser and get_role(request.user) not in ('superadmin', 'admin'):
         return redirect_by_role(request.user)
 
-    pending_qs = FeePayment.objects.filter(status__iexact='pending')
+    my_inst = getattr(request.user, 'institution', None)
+
+    admins_qs = scope_queryset(User.objects.filter(role__iexact='admin'), request.user).order_by('-id')
+    teachers_qs = scope_queryset(User.objects.filter(role__iexact='teacher'), request.user).order_by('-id')
+    students_qs = scope_queryset(User.objects.filter(role__iexact='student'), request.user).select_related('course').order_by('-id')
+    courses_qs = scope_queryset(Course.objects.all(), request.user)
+    subjects_qs = scope_queryset(Subject.objects.all(), request.user)
+    exams_qs = scope_queryset(Exam.objects.all(), request.user)
+    pending_qs = scope_queryset(FeePayment.objects.filter(status__iexact='pending'), request.user)
+
     pending_fees_count = pending_qs.count()
     pending_fees_amount = pending_qs.aggregate(total=Sum('amount'))['total'] or 0
 
     context = {
-        'total_students': User.objects.filter(role__iexact='student').count(),
-        'total_teachers': User.objects.filter(role__iexact='teacher').count(),
-        'total_courses': Course.objects.count(),
-        'total_subjects': Subject.objects.count(),
-        'total_exams': Exam.objects.count(),
+        'institution': my_inst,
+        'admins': admins_qs,
+        'teachers': teachers_qs,
+        'students': students_qs,
+        'total_admins': admins_qs.count(),
+        'total_students': students_qs.count(),
+        'total_teachers': teachers_qs.count(),
+        'total_courses': courses_qs.count(),
+        'total_subjects': subjects_qs.count(),
+        'total_exams': exams_qs.count(),
         'pending_fees_count': pending_fees_count,
         'pending_fees_amount': pending_fees_amount,
     }
     return render(request, 'accounts/admin_dashboard.html', context)
 
+
+@login_required
+def add_member(request):
+    """Admin -> Add Co-Admin, Teacher, ya Student (auto-linked to same School/College)."""
+    if not request.user.is_superuser and get_role(request.user) not in ('superadmin', 'admin'):
+        messages.error(request, 'Sirf Institution Admin hi naye members add kar sakta hai.')
+        return redirect_by_role(request.user)
+
+    courses = scope_queryset(Course.objects.all(), request.user).order_by('name')
+    institutions = Institution.objects.all().order_by('name') if request.user.is_superuser else None
+
+    if request.method == 'POST':
+        role = request.POST.get('role', '').strip().lower()
+        username = request.POST.get('username', '').strip()
+        first_name = request.POST.get('first_name', '').strip()
+        last_name = request.POST.get('last_name', '').strip()
+        email = request.POST.get('email', '').strip()
+        phone = request.POST.get('phone', '').strip()
+        password = request.POST.get('password', '').strip()
+        course_id = request.POST.get('course')
+
+        target_inst = request.user.institution
+        if request.user.is_superuser and not target_inst:
+            inst_id = request.POST.get('institution')
+            target_inst = Institution.objects.filter(id=inst_id).first() if inst_id else None
+
+        if role not in ('admin', 'teacher', 'student'):
+            messages.error(request, 'Invalid role selected.')
+            return redirect('add_member')
+
+        if not username or not password:
+            messages.error(request, 'Username aur Password zaroori hain.')
+            return redirect('add_member')
+
+        if User.objects.filter(username__iexact=username).exists():
+            messages.error(request, f'Username "{username}" pehle se exist karta hai.')
+            return redirect('add_member')
+
+        course = courses.filter(id=course_id).first() if (role == 'student' and course_id) else None
+
+        user_kwargs = {
+            'username': username,
+            'first_name': first_name,
+            'last_name': last_name,
+            'email': email,
+            'password': password,
+            'role': role,
+            'institution': target_inst,
+        }
+        if has_field(User, 'phone') and phone:
+            user_kwargs['phone'] = phone
+        if role == 'student' and course:
+            if has_field(User, 'course'):
+                user_kwargs['course'] = course
+            if has_field(User, 'student_class'):
+                user_kwargs['student_class'] = course.name
+
+        User.objects.create_user(**user_kwargs)
+        messages.success(request, f'New {role.title()} ({username}) successfully added!')
+        return redirect('admin_dashboard')
+
+    return render(request, 'accounts/add_member.html', {
+        'courses': courses,
+        'institutions': institutions,
+    })
+
+
+@login_required
+def edit_member(request, user_id):
+    """Admin -> Apne School/College ke member (Admin/Teacher/Student) ki details edit karna."""
+    if not request.user.is_superuser and get_role(request.user) not in ('superadmin', 'admin'):
+        messages.error(request, 'Access denied.')
+        return redirect_by_role(request.user)
+
+    member = get_object_or_404(scope_queryset(User.objects.all(), request.user), id=user_id)
+    courses = scope_queryset(Course.objects.all(), request.user).order_by('name')
+
+    if request.method == 'POST':
+        member.first_name = request.POST.get('first_name', '').strip()
+        member.last_name = request.POST.get('last_name', '').strip()
+        member.email = request.POST.get('email', '').strip()
+
+        if has_field(User, 'phone'):
+            member.phone = request.POST.get('phone', '').strip()
+
+        new_role = request.POST.get('role', '').strip().lower()
+        if new_role in ('admin', 'teacher', 'student') and member.id != request.user.id:
+            member.role = new_role
+
+        if member.role == 'student':
+            course_id = request.POST.get('course')
+            course = courses.filter(id=course_id).first() if course_id else None
+            if has_field(User, 'course'):
+                member.course = course
+            if has_field(User, 'student_class'):
+                member.student_class = course.name if course else None
+
+        new_password = request.POST.get('password', '').strip()
+        if new_password:
+            member.set_password(new_password)
+
+        member.save()
+        messages.success(request, f'{member.username} updated successfully!')
+        return redirect('admin_dashboard')
+
+    return render(request, 'accounts/edit_member.html', {
+        'member': member,
+        'courses': courses,
+    })
+
+
+@login_required
+def delete_member(request, user_id):
+    """Admin -> Apne School/College ke member ko delete karna (khud ko delete nahi kar sakta)."""
+    if not request.user.is_superuser and get_role(request.user) not in ('superadmin', 'admin'):
+        messages.error(request, 'Access denied.')
+        return redirect_by_role(request.user)
+
+    member = get_object_or_404(scope_queryset(User.objects.all(), request.user), id=user_id)
+
+    if member.id == request.user.id:
+        messages.error(request, 'Aap apna khud ka account delete nahi kar sakte.')
+        return redirect('admin_dashboard')
+
+    if request.method == 'POST':
+        uname = member.username
+        member.delete()
+        messages.success(request, f'User "{uname}" successfully deleted.')
+    return redirect('admin_dashboard')
+
+
 @login_required
 def teacher_dashboard(request):
     user = request.user
-    role = (getattr(user, 'role', '') or '').strip().lower()
-    if not (user.is_superuser or role in ['admin', 'teacher']):
+    role = get_role(user)
+    if not (user.is_superuser or role in ['superadmin', 'admin', 'teacher']):
         return redirect_by_role(user)
 
     today = timezone.localdate()
 
-    # Teacher ke assigned subjects
-    subjects = Subject.objects.filter(teacher=user).select_related('course').order_by('name')
-    courses = Course.objects.all().order_by('name')
+    subjects = scope_queryset(Subject.objects.filter(teacher=user), user).select_related('course').order_by('name')
+    courses = scope_queryset(Course.objects.all(), user).order_by('name')
 
-    # Class filter (GET parameter)
     selected_course_id = request.GET.get('course', '').strip()
     selected_course = None
 
     today_attendance = (
-        Attendance.objects
-        .filter(date=today)
+        scope_queryset(Attendance.objects.filter(date=today), user)
         .select_related('student', 'subject', 'subject__course')
         .order_by('-id')
     )
 
     if selected_course_id:
-        selected_course = Course.objects.filter(id=selected_course_id).first()
+        selected_course = courses.filter(id=selected_course_id).first()
         if selected_course:
             today_attendance = today_attendance.filter(subject__course=selected_course)
 
-    # Counts (Today)
     present_today = today_attendance.filter(status__iexact='present').count()
     absent_today = today_attendance.filter(status__iexact='absent').count()
 
-    # Class-wise grouping
     grouped_attendance = defaultdict(list)
     for rec in today_attendance:
         class_name = rec.subject.course.name if rec.subject and rec.subject.course else 'General'
@@ -176,12 +385,13 @@ def teacher_dashboard(request):
         'selected_course': selected_course,
         'selected_course_id': selected_course_id,
         'total_subjects': subjects.count(),
-        'total_students': User.objects.filter(role__iexact='student').count(),
+        'total_students': scope_queryset(User.objects.filter(role__iexact='student'), user).count(),
         'present_today': present_today,
         'absent_today': absent_today,
         'grouped_attendance': dict(grouped_attendance),
     }
     return render(request, 'accounts/teacher_dashboard.html', context)
+
 
 @login_required
 def student_dashboard(request):
@@ -303,14 +513,13 @@ def parent_dashboard(request):
     if child_id:
         child = get_object_or_404(User, id=child_id, role__iexact='student')
     elif request.user.is_authenticated and get_role(request.user) == 'parent':
-        child = getattr(request.user, 'child', None)
+        child = request.user.children.first() if hasattr(request.user, 'children') else getattr(request.user, 'child', None)
     else:
         return redirect('parent_login')
 
     if not child:
         return render(request, 'accounts/parent_dashboard.html', {'child': None})
 
-    # 1. Attendance Summary (Simple, No Charts)
     attendance_qs = Attendance.objects.filter(student=child).select_related('subject')
     total_classes = attendance_qs.count()
     present_count = attendance_qs.filter(status='present').count()
@@ -319,13 +528,11 @@ def parent_dashboard(request):
     attendance_pct = round((present_count / total_classes) * 100, 1) if total_classes > 0 else 0
     recent_attendance = attendance_qs.order_by('-date', '-lecture')[:15]
 
-    # 2. Exam Marks & Average
     marks_qs = Marks.objects.filter(student=child).select_related('exam', 'subject').order_by('-exam__date', 'subject__name')
     total_obtained = sum(float(m.marks_obtained) for m in marks_qs)
     total_max = sum(float(m.exam.total_marks) for m in marks_qs)
     avg_marks_pct = round((total_obtained / total_max) * 100, 1) if total_max > 0 else 0
 
-    # 3. Fees Status
     fees_qs = FeePayment.objects.filter(student=child).order_by('-date', '-id')
     total_paid = sum(float(f.amount) for f in fees_qs if f.status.lower() == 'paid')
     total_pending = sum(float(f.amount) for f in fees_qs if f.status.lower() != 'paid')
@@ -347,16 +554,17 @@ def parent_dashboard(request):
         'recent_attendance': recent_attendance,
     })
 
+
 # ==========================================
 # TEACHER DIRECT ACTIONS (ADD & IMPORT)
 # ==========================================
 
 @login_required
 def teacher_add_student(request):
-    if get_role(request.user) not in ['admin', 'teacher'] and not request.user.is_superuser:
+    if get_role(request.user) not in ['superadmin', 'admin', 'teacher'] and not request.user.is_superuser:
         return redirect_by_role(request.user)
 
-    courses = Course.objects.all().order_by('name')
+    courses = scope_queryset(Course.objects.all(), request.user).order_by('name')
 
     if request.method == 'POST':
         first_name = request.POST.get('first_name', '').strip()
@@ -369,10 +577,10 @@ def teacher_add_student(request):
 
         if not username or not first_name:
             messages.error(request, 'First Name aur Username zaroori hain.')
-        elif User.objects.filter(username=username).exists():
+        elif User.objects.filter(username__iexact=username).exists():
             messages.error(request, f'Username "{username}" pehle se exist karta hai.')
         else:
-            course = Course.objects.filter(id=course_id).first() if course_id else None
+            course = courses.filter(id=course_id).first() if course_id else None
             User.objects.create_user(
                 username=username,
                 first_name=first_name,
@@ -383,11 +591,16 @@ def teacher_add_student(request):
                 phone=phone,
                 course=course,
                 student_class=course.name if course else None,
+                institution=getattr(request.user, 'institution', None),
             )
             messages.success(request, f'Student "{first_name} {last_name}" successfully add ho gaya!')
             return redirect('teacher_add_student')
 
-    students = User.objects.filter(role__iexact='student').select_related('course').order_by('-id')[:10]
+    students = (
+        scope_queryset(User.objects.filter(role__iexact='student'), request.user)
+        .select_related('course')
+        .order_by('-id')[:10]
+    )
     context = {
         'courses': courses,
         'students': students,
@@ -397,7 +610,7 @@ def teacher_add_student(request):
 
 @login_required
 def teacher_import_students(request):
-    if get_role(request.user) != 'teacher' and not request.user.is_superuser:
+    if get_role(request.user) not in ['superadmin', 'admin', 'teacher'] and not request.user.is_superuser:
         return redirect_by_role(request.user)
 
     if request.method == 'POST' and request.FILES.get('student_file'):
@@ -425,6 +638,7 @@ def teacher_import_students(request):
 
             added_count = 0
             skipped_count = 0
+            user_inst = getattr(request.user, 'institution', None)
 
             for row in rows:
                 username = str(row[0]).strip()
@@ -434,7 +648,7 @@ def teacher_import_students(request):
                 phone = str(row[4]).strip() if len(row) > 4 and row[4] else ''
                 password = str(row[5]).strip() if len(row) > 5 and row[5] else 'student123'
 
-                if User.objects.filter(username=username).exists():
+                if User.objects.filter(username__iexact=username).exists():
                     skipped_count += 1
                     continue
 
@@ -446,6 +660,7 @@ def teacher_import_students(request):
                     phone=phone,
                     password=password,
                     role='student',
+                    institution=user_inst,
                 )
                 added_count += 1
 
@@ -463,10 +678,10 @@ def teacher_import_students(request):
 
 @login_required
 def teacher_mark_attendance(request):
-    if get_role(request.user) != 'teacher' and not request.user.is_superuser:
+    if get_role(request.user) not in ['superadmin', 'admin', 'teacher'] and not request.user.is_superuser:
         return redirect_by_role(request.user)
 
-    courses = Course.objects.all().order_by('name')
+    courses = scope_queryset(Course.objects.all(), request.user).order_by('name')
     selected_course_id = request.GET.get('course') or request.POST.get('course')
     selected_subject_id = request.GET.get('subject') or request.POST.get('subject')
     selected_lecture = int(request.GET.get('lecture') or request.POST.get('lecture') or 1)
@@ -477,16 +692,26 @@ def teacher_mark_attendance(request):
     except ValueError:
         selected_date = date.today()
 
-    selected_course = Course.objects.filter(id=selected_course_id).first() if selected_course_id else courses.first()
+    selected_course = courses.filter(id=selected_course_id).first() if selected_course_id else courses.first()
 
-    subjects = Subject.objects.select_related('teacher').filter(course=selected_course).order_by('name') if selected_course else Subject.objects.none()
+    subjects = (
+        scope_queryset(Subject.objects.select_related('teacher').filter(course=selected_course), request.user).order_by('name')
+        if selected_course else Subject.objects.none()
+    )
     selected_subject = subjects.filter(id=selected_subject_id).first() if selected_subject_id else None
     if not selected_subject:
         selected_subject = subjects.first()
 
-    students = User.objects.filter(role__iexact='student', course=selected_course).order_by('first_name', 'username') if selected_course else User.objects.none()
+    students = (
+        scope_queryset(User.objects.filter(role__iexact='student', course=selected_course), request.user).order_by('first_name', 'username')
+        if selected_course else User.objects.none()
+    )
 
     if request.method == 'POST' and selected_subject:
+        att_defaults_extra = {}
+        if has_field(Attendance, 'institution') and getattr(request.user, 'institution', None):
+            att_defaults_extra['institution'] = request.user.institution
+
         for st in students:
             status = 'present' if request.POST.get(f'status_{st.id}') == 'on' else 'absent'
             Attendance.objects.update_or_create(
@@ -494,7 +719,7 @@ def teacher_mark_attendance(request):
                 subject=selected_subject,
                 date=selected_date,
                 lecture=selected_lecture,
-                defaults={'status': status},
+                defaults={'status': status, **att_defaults_extra},
             )
         messages.success(
             request,
@@ -543,19 +768,22 @@ def teacher_mark_attendance(request):
 
 @login_required
 def teacher_add_marks(request):
-    if get_role(request.user) != 'teacher' and not request.user.is_superuser:
+    if get_role(request.user) not in ['superadmin', 'admin', 'teacher'] and not request.user.is_superuser:
         return redirect_by_role(request.user)
 
-    courses = Course.objects.all().order_by('name')
+    courses = scope_queryset(Course.objects.all(), request.user).order_by('name')
     selected_course_id = request.GET.get('course') or request.POST.get('course')
-    selected_course = Course.objects.filter(id=selected_course_id).first() if selected_course_id else courses.first()
+    selected_course = courses.filter(id=selected_course_id).first() if selected_course_id else courses.first()
 
-    subjects = Subject.objects.filter(course=selected_course).order_by('name') if selected_course else Subject.objects.none()
+    subjects = (
+        scope_queryset(Subject.objects.filter(course=selected_course), request.user).order_by('name')
+        if selected_course else Subject.objects.none()
+    )
     selected_subject_id = request.GET.get('subject') or request.POST.get('subject')
     selected_subject = subjects.filter(id=selected_subject_id).first() if selected_subject_id else subjects.first()
 
     students = (
-        User.objects.filter(role__iexact='student', course=selected_course).order_by('first_name', 'username')
+        scope_queryset(User.objects.filter(role__iexact='student', course=selected_course), request.user).order_by('first_name', 'username')
         if selected_course else User.objects.none()
     )
 
@@ -577,15 +805,21 @@ def teacher_add_marks(request):
         if not exam_name:
             messages.error(request, 'Kripya Exam / Test Name enter karein.')
         else:
+            user_inst = getattr(request.user, 'institution', None)
+            exam_defaults = {
+                'date': exam_date,
+                'total_marks': total_marks,
+            }
+            if has_field(Exam, 'institution') and user_inst:
+                exam_defaults['institution'] = user_inst
+
             exam_obj, _ = Exam.objects.update_or_create(
                 name=exam_name,
                 course=selected_course,
-                defaults={
-                    'date': exam_date,
-                    'total_marks': total_marks,
-                },
+                defaults=exam_defaults,
             )
 
+            marks_extra = {'institution': user_inst} if (has_field(Marks, 'institution') and user_inst) else {}
             saved_count = 0
             for st in students:
                 raw_val = request.POST.get(f'marks_{st.id}', '').strip()
@@ -601,7 +835,7 @@ def teacher_add_marks(request):
                     exam=exam_obj,
                     subject=selected_subject,
                     student=st,
-                    defaults={'marks_obtained': val},
+                    defaults={'marks_obtained': val, **marks_extra},
                 )
                 saved_count += 1
 
@@ -615,7 +849,7 @@ def teacher_add_marks(request):
 
     existing = {}
     if selected_course and selected_subject and exam_name:
-        exam_obj = Exam.objects.filter(name__iexact=exam_name, course=selected_course).first()
+        exam_obj = scope_queryset(Exam.objects.filter(name__iexact=exam_name, course=selected_course), request.user).first()
         if exam_obj:
             total_marks = exam_obj.total_marks
             exam_date = exam_obj.date
@@ -629,7 +863,10 @@ def teacher_add_marks(request):
         for st in students
     ]
 
-    recent_exams = Exam.objects.filter(course=selected_course).order_by('-date', '-id')[:6] if selected_course else Exam.objects.none()
+    recent_exams = (
+        scope_queryset(Exam.objects.filter(course=selected_course), request.user).order_by('-date', '-id')[:6]
+        if selected_course else Exam.objects.none()
+    )
 
     context = {
         'courses': courses,
