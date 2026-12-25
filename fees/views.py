@@ -148,7 +148,7 @@ def send_fee_reminder_emails(request):
     if course_filter:
         pending_fees = pending_fees.filter(student__course_id=course_filter)
 
-    inst_name = user.institution.name if getattr(user, 'institution', None) else 'EMS Portal'
+    inst_name = user.institution.name if getattr(user, 'institution', None) else 'PathshalaPulse'
     sender_name = user.get_full_name() or user.username
     emails_to_send = []
 

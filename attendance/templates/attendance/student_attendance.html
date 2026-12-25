@@ -1,5 +1,5 @@
 {% extends 'accounts/base.html' %}
-{% block title %}My Attendance | {{ request.user.institution.name|default:"EMS Portal" }}{% endblock %}
+{% block title %}My Attendance | {{ request.user.institution.name|default:"PathshalaPulse" }}{% endblock %}
 
 {% block content %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -40,7 +40,7 @@
     <div>
         <h2 class="fw-bold text-white mb-0 fs-3">Attendance Logs &amp; Analytics</h2>
         <p class="text-secondary small mb-0">
-            {{ request.user.institution.name|default:"EMS Portal" }} &bull; Personal attendance overview
+            {{ request.user.institution.name|default:"PathshalaPulse" }} &bull; Personal attendance overview
         </p>
     </div>
     <div class="d-flex gap-2 no-print">
@@ -75,7 +75,7 @@
                 <div class="border-top border-secondary border-opacity-50 pt-3 d-grid gap-2 small">
                     <div class="d-flex justify-content-between gap-2">
                         <span class="text-secondary"><i class="bi bi-building me-1"></i>Institution</span>
-                        <span class="text-white fw-medium text-end">{{ request.user.institution.name|default:"EMS Portal" }}</span>
+                        <span class="text-white fw-medium text-end">{{ request.user.institution.name|default:"PathshalaPulse" }}</span>
                     </div>
                     <div class="d-flex justify-content-between gap-2">
                         <span class="text-secondary"><i class="bi bi-mortarboard me-1"></i>Class</span>

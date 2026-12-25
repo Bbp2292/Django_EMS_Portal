@@ -15,7 +15,7 @@ def send_fee_email(sender, instance, created, **kwargs):
     status = (instance.status or '').strip().lower()
 
     if status == 'paid':
-        subject = f'Payment Confirmation: ₹{instance.amount} Received | EMS Portal'
+        subject = f'Payment Confirmation: ₹{instance.amount} Received | PathshalaPulse'
         message = (
             f'Dear {name},\n\n'
             f'We are pleased to confirm that your fee payment has been successfully received. '
@@ -28,10 +28,10 @@ def send_fee_email(sender, instance, created, **kwargs):
             f'If you have any questions, please contact the administration office.\n\n'
             f'Best regards,\n'
             f'Accounts Department\n'
-            f'EMS Portal'
+            f'PathshalaPulse'
         )
     else:
-        subject = f'Fee Payment Reminder: ₹{instance.amount} Pending | EMS Portal'
+        subject = f'Fee Payment Reminder: ₹{instance.amount} Pending | PathshalaPulse'
         message = (
             f'Dear {name},\n\n'
             f'This is a gentle reminder that your fee payment is currently pending. '
@@ -44,7 +44,7 @@ def send_fee_email(sender, instance, created, **kwargs):
             f'If you have already made the payment, please disregard this message.\n\n'
             f'Best regards,\n'
             f'Accounts Department\n'
-            f'EMS Portal'
+            f'PathshalaPulse'
         )
 
     try:
